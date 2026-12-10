@@ -55,7 +55,7 @@ import { gatilho } from './weapons/tiro'
 import { atirar, novasBalas, passoBalas, pontoMirado, type Alvejavel } from './weapons/bala'
 import { forcaDaCarga, lancarLuz, novasLuzes, passoLuzes } from './weapons/luz'
 import { jogarGranada, novasGranadas, passoGranadas } from './weapons/granada'
-import { GRANADA, LUZ } from './weapons/numeros'
+import { GRANADA, LUZ, MUNICAO } from './weapons/numeros'
 import { novosImpactos, passoImpactos } from './weapons/impacto'
 import { grupoDaArma } from './player/arma'
 import { cortarRecarga, ganharEspectral, gastar, novaMunicao, passoMunicao, recarregar, temTiro } from './weapons/municao'
@@ -493,30 +493,32 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       if (clarao && agente.arma) { agente.root.updateMatrixWorld(true); atirar(balas, agente.arma, clarao.getWorldPosition(v.de), v.alvo); rede?.con.enviar({ t: 'tiro', arma: agente.arma, de: v3(v.de), para: v3(v.alvo) }) }
     }
     // o tiro carregado saiu: a bola sai da palma direita para o ponto mirado
-    if (s.lancar >= 0 && municao.espectral >= LUZ.custo) {
+    if (s.lancar >= 0 && s.magia && !caido && !j.preso && municao.espectral >= LUZ.custo) { // (largou a Proteluz ou caiu no mesmo quadro: não sai)
       municao.espectral -= LUZ.custo
       agente.root.updateMatrixWorld(true); agente.arms[0].hd.localToWorld(v.de.set(0, -0.07, 0.06))
       lancarLuz(luzes, v.de, v.alvo, s.lancar); soltarLuz(agente); somDaLuz('solta')
       rede?.con.enviar({ t: 'luz', de: v3(v.de), para: v3(v.alvo), k: r2(s.lancar) })
     }
     s.lancar = -1
-    // a granada sai da mão (o braço já no meio do arremesso)
+    // a granada sai da mão (o braço já no meio do arremesso); largou a Proteluz, caiu ou foi engolido no gesto: não sai, e a
+    // energia volta
+    if (s.jogar >= 0 && (!s.magia || caido || j.preso)) { s.jogar = -1; municao.espectral = Math.min(MUNICAO.espectral.max, municao.espectral + GRANADA.custo) }
     if (s.jogar >= 0 && (s.jogar -= dt) <= 0) {
       s.jogar = -1
       agente.root.updateMatrixWorld(true); agente.arms[0].hd.localToWorld(v.de.set(0, -0.07, 0.06))
       const g = jogarGranada(granadas, v.de, v.alvo)
       rede?.con.enviar({ t: 'granada', de: v3(v.de), v: v3(g.v), id: g.id })
     }
-    passoGranadas(granadas, dt, mundo, naFase.alvos, luzes, impactos, somDoQuique, (p, id, decidiu) => {
+    passoGranadas(granadas, dt, mundo, naFase.alvos, luzes, impactos, somDoQuique, (p, id, pegou, decidiu) => {
       somDaGranada(p); tremerDe(p, TREMOR.medio, 0.35)
       rede?.con.enviar({ t: 'estoura', id, p: v3(p) })
-      if (decidiu) { hud.acerto++; hud.decisivo = hud.acerto }
+      if (pegou > 0) { hud.acerto++; if (decidiu) hud.decisivo = hud.acerto }
       pausar(decidiu ? LUTA.pausa.decisivo : LUTA.pausa.escopeta)
     })
-    passoLuzes(luzes, dt, mundo, naFase.alvos, impactos, (p, acertou, decidiu) => {
+    passoLuzes(luzes, dt, mundo, naFase.alvos, impactos, (p, acertou, pegou, decidiu) => {
       somDaExplosao(p)
-      if (acertou) soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y)
-      if (acertou || decidiu) { hud.acerto++; if (decidiu) hud.decisivo = hud.acerto }
+      if (acertou) { soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y); rede?.con.enviar({ t: 'luzBate', p: v3(p) }) } // (lá ela não vê o inimigo: explode onde explodiu aqui)
+      if (pegou > 0) { hud.acerto++; if (decidiu) hud.decisivo = hud.acerto }
       pausar(decidiu ? LUTA.pausa.decisivo : LUTA.pausa.escopeta) // a explosão pesa
     })
     passoBalas(balas, dt, mundo, naFase.alvos, impactos, (p, arma, alvo, decidiu) => {

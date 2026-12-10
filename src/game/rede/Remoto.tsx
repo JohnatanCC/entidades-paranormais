@@ -22,7 +22,7 @@ import { atirar, novasBalas, passoBalas } from '../weapons/bala'
 import { novosImpactos, passoImpactos } from '../weapons/impacto'
 import { jogaGranada, somDaBala, somDaExplosao, somDaGranada, somDoQuique, soltaLuz } from '../weapons/sons'
 import { estourarGranada, granadaDoOutro, novasGranadas, passoGranadas } from '../weapons/granada'
-import { lancarLuz, novasLuzes, passoLuzes } from '../weapons/luz'
+import { estourarLuz, lancarLuz, novasLuzes, passoLuzes } from '../weapons/luz'
 import { somEm } from '../enemies/sons'
 import { TIRO } from '../weapons/numeros'
 import { gatilho } from '../weapons/tiro'
@@ -67,10 +67,11 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
     })
     const paraOnda = con.ouvir('onda', () => soltarOnda(a)) // o parry perfeito dele: a onda sai dele aqui também
     const paraLuz = con.ouvir('luz', (m) => { lancarLuz(luzes, v.de.set(...m.de), v.para.set(...m.para), m.k); soltarLuz(a); somEm(v.de, soltaLuz, 3, 1) })
+    const paraBate = con.ouvir('luzBate', (m) => { if (estourarLuz(luzes, v.de.set(...m.p), impactos)) somDaExplosao(v.de) })
     const paraGranada = con.ouvir('granada', (m) => { arremessar(a); granadaDoOutro(granadas, v.de.set(...m.de), v.para.set(...m.v), m.id); somEm(v.de, jogaGranada, 3, 1) })
     const paraEstoura = con.ouvir('estoura', (m) => estourarGranada(granadas, m.id, v.de.set(...m.p), luzes, impactos, somDaGranada))
     return () => {
-      paraPose(); paraTiro(); paraOnda(); paraLuz(); paraGranada(); paraEstoura()
+      paraPose(); paraTiro(); paraOnda(); paraLuz(); paraBate(); paraGranada(); paraEstoura()
       scene.remove(a.root, sombra, balas.grupo, impactos.grupo, luzes.grupo, granadas.malha)
       const i = fase.jogadores.indexOf(jogador); if (i >= 0) fase.jogadores.splice(i, 1)
     }

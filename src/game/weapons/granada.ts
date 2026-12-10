@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { aplicarBrilho } from '../../render/brilho'
 import { multiplicadorDano } from '../tempo'
-import type { Mundo } from '../world/colisao'
+import { tetoEm, type Mundo } from '../world/colisao'
 import { bateNoMundo, dentro, type Alvejavel } from './bala'
 import type { Impactos } from './impacto'
 import { explodirLuz, type Luzes } from './luz'
@@ -47,10 +47,10 @@ const _p = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3
 const CIMA = new THREE.Vector3(0, 1, 0)
 
 /** Explode a granada g aqui (a imagem e, com alvos, o dano). */
-function explodir(g: Granada, L: Luzes, alvos: Alvejavel[] | null, I: Impactos, aoExplodir?: (p: THREE.Vector3, id: number, decidiu: boolean) => void) {
+function explodir(g: Granada, L: Luzes, alvos: Alvejavel[] | null, I: Impactos, aoExplodir?: (p: THREE.Vector3, id: number, pegou: number, decidiu: boolean) => void) {
   g.viva = false
-  const decidiu = explodirLuz(L, g.p, CIMA, alvos, I, GRANADA.dano * multiplicadorDano(), GRANADA.raio, GRANADA.explosao)
-  aoExplodir?.(g.p, g.id, decidiu)
+  const r = explodirLuz(L, g.p, CIMA, alvos, I, GRANADA.dano * multiplicadorDano(), GRANADA.raio, GRANADA.explosao)
+  aoExplodir?.(g.p, g.id, r.pegou, r.decidiu)
 }
 
 /** A do outro jogador explodiu lá: explode aqui (onde ela estiver; a posição dele manda). */
@@ -63,7 +63,7 @@ export function estourarGranada(G: Granadas, id: number, p: THREE.Vector3, L: Lu
 /** Um quadro: voam pesadas, quicam no chão e nas paredes e o pavio corre. local = as minhas (com alvos e pavio; as do outro
  *  só voam, e somem sozinhas em GRANADA.vida s se a mensagem não chegar). aoQuicar: onde e com que força (m/s). */
 export function passoGranadas(G: Granadas, dt: number, m: Mundo, alvos: Alvejavel[] | null, L: Luzes, I: Impactos,
-  aoQuicar?: (p: THREE.Vector3, forca: number) => void, aoExplodir?: (p: THREE.Vector3, id: number, decidiu: boolean) => void) {
+  aoQuicar?: (p: THREE.Vector3, forca: number) => void, aoExplodir?: (p: THREE.Vector3, id: number, pegou: number, decidiu: boolean) => void) {
   let algo = false
   G.g.forEach((g, i) => {
     if (g.viva) {
@@ -74,20 +74,22 @@ export function passoGranadas(G: Granadas, dt: number, m: Mundo, alvos: Alvejave
         _p.copy(g.p).addScaledVector(g.v, dt / passos)
         // tocou um inimigo: explode na hora
         if (alvos?.some((a) => dentro(a, _p))) { g.p.copy(_p); explodir(g, L, alvos, I, aoExplodir); break }
-        // o mundo, pelo ponto de baixo dela (parada no chão, ela encosta nele em vez de cair e quicar de novo)
-        if (bateNoMundo(m, _b.set(_p.x, _p.y - GRANADA.tam, _p.z), _n)) {
+        // o mundo, pelo ponto de baixo dela (parada no chão, ela encosta nele em vez de cair e quicar de novo); o teto, pelo
+        // de cima (senão ela entra nele antes de bater)
+        const teto = g.v.y > 0 ? tetoEm(m, _p.x, _p.z, _p.y - 0.3) : null
+        if ((teto !== null && _p.y + GRANADA.tam >= teto && _n.set(0, -1, 0)) || bateNoMundo(m, _b.set(_p.x, _p.y - GRANADA.tam, _p.z), _n)) {
           // o quique: a parte da velocidade contra a superfície volta (pouca: é pesada); a que desliza perde no atrito
           const vn = g.v.dot(_n)
           if (vn < 0) {
             g.v.addScaledVector(_n, -vn) // só o deslize
-            g.v.multiplyScalar(_n.y > 0.5 ? GRANADA.atrito : 0.8)
+            g.v.multiplyScalar(_n.y > 0.5 ? GRANADA.atrito : GRANADA.atritoParede)
             g.v.addScaledVector(_n, -vn * GRANADA.quica)
-            if (-vn > 1.5) aoQuicar?.(_p, -vn)
+            if (-vn > GRANADA.somQuique) aoQuicar?.(_p, -vn)
           }
           if (_n.y > 0.5) { // no chão: fica em cima dele (bateNoMundo pôs o ponto na superfície) e o pavio começa
             g.p.set(_p.x, _b.y + GRANADA.tam, _p.z)
             if (!g.caiu) { g.caiu = true; g.t = 0 }
-            if (Math.abs(g.v.y) < 0.6) g.v.y = 0
+            if (Math.abs(g.v.y) < GRANADA.para) g.v.y = 0
           }
           break // (este quadro para aqui: o resto do passo vai no próximo)
         }
@@ -103,7 +105,7 @@ export function passoGranadas(G: Granadas, dt: number, m: Mundo, alvos: Alvejave
     if (g.viva) {
       // pisca: cada vez mais rápido até explodir (no ar, devagar)
       const falta = g.caiu ? Math.max(0, 1 - g.t / GRANADA.espera) : 1
-      const pisca = Math.sin(g.vida * (8 + 40 * (1 - falta) ** 2)) > 0
+      const P = GRANADA.pisca, pisca = Math.sin(g.vida * (P[0] + (P[1] - P[0]) * (1 - falta) ** 2)) > 0
       G.malha.setColorAt(i, pisca ? BRANCO : _c.copy(COR).multiplyScalar(0.7))
       G.malha.setMatrixAt(i, _m.compose(g.p, _q.setFromEuler(_e.set(g.gira, g.vida * 2, 0)), _s.setScalar(GRANADA.tam)))
       algo = true

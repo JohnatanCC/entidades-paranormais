@@ -53,12 +53,13 @@ const tamDe = (k: number) => LUZ.tam + (LUZ.tamMax - LUZ.tam) * k
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _cor = new THREE.Color()
 
 /** Uma explosão de luz em p (o tiro carregado e a granada, weapons/granada.ts): a imagem (tam = o tamanho, 1 = o do tiro)
- *  e, com alvos, o dano em todos até raio m (cada dono uma vez só). n = para onde saem as faíscas. Devolve se decidiu algum. */
-export function explodirLuz(L: Luzes, p: THREE.Vector3, n: THREE.Vector3, alvos: Alvejavel[] | null, I: Impactos, dano: number, raio: number, tam: number): boolean {
+ *  e, com alvos, o dano em todos até raio m (cada dono uma vez só). n = para onde saem as faíscas. Devolve quantos pegou e
+ *  se decidiu algum (estourou, deixou fraco). */
+export function explodirLuz(L: Luzes, p: THREE.Vector3, n: THREE.Vector3, alvos: Alvejavel[] | null, I: Impactos, dano: number, raio: number, tam: number): { pegou: number; decidiu: boolean } {
   const e = L.e[L.pe]; L.pe = (L.pe + 1) % MAX_EXP
   e.t = 0; e.tam = tam; e.p.copy(p)
   faiscas(I, p, n, LUZ.cor, Math.round(10 * tam))
-  if (!alvos) return false
+  if (!alvos) return { pegou: 0, decidiu: false }
   let decidiu = false
   const pegos = new Set<object>()
   for (const a of [...alvos]) { // (uma cópia: quem estoura sai da lista no meio)
@@ -71,12 +72,23 @@ export function explodirLuz(L: Luzes, p: THREE.Vector3, n: THREE.Vector3, alvos:
     _d.subVectors(a.c, p); if (_d.lengthSq() < 1e-6) _d.copy(n).negate(); _d.normalize()
     if (a.acerta(dano, a.c.clone(), _d.clone())) decidiu = true
   }
-  return decidiu
+  return { pegou: pegos.size, decidiu }
+}
+
+/** A bola do outro jogador explodiu lá (num inimigo, que aqui ela não vê): a mais perto daquele ponto explode aqui (só a
+ *  imagem). Se ela já explodiu sozinha numa parede, nada. */
+export function estourarLuz(L: Luzes, p: THREE.Vector3, I: Impactos): boolean {
+  let melhor: Bola | null = null, d = 6
+  for (const b of L.b) if (b.viva && b.p.distanceTo(p) < d) { d = b.p.distanceTo(p); melhor = b }
+  if (!melhor) return false
+  melhor.viva = false
+  explodirLuz(L, p, _n.set(0, 1, 0), null, I, 0, 0, 0.8 + 0.4 * melhor.k)
+  return true
 }
 
 /** Um quadro: as bolas voam em passos curtos e explodem na primeira coisa que encontram (sem alvos: a bola do outro
- *  jogador, só a imagem). aoExplodir: onde, se pegou um inimigo direto e se o tiro decidiu (estourou, deixou fraco). */
-export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | null, I: Impactos, aoExplodir?: (p: THREE.Vector3, acertou: boolean, decidiu: boolean) => void) {
+ *  jogador, só a imagem). aoExplodir: onde, se pegou um inimigo direto, quantos pegou e se o tiro decidiu (estourou, deixou fraco). */
+export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | null, I: Impactos, aoExplodir?: (p: THREE.Vector3, acertou: boolean, pegou: number, decidiu: boolean) => void) {
   let algo = false
   const vale = multiplicadorDano()
   L.b.forEach((b, i) => {
@@ -90,10 +102,10 @@ export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | 
           b.viva = false
           const direto = !!alvo.acerta(danoDaLuz(b.k) * vale, _p.clone(), _d.clone())
           const area = explodirLuz(L, _p, _n.copy(_d).negate(), alvos, I, LUZ.area * vale, LUZ.raio, 0.8 + 0.4 * b.k)
-          aoExplodir?.(_p, true, direto || area)
+          aoExplodir?.(_p, true, Math.max(1, area.pegou), direto || area.decidiu)
           break
         }
-        if (bateNoMundo(m, _p, _n)) { b.viva = false; marca(I, _p, _n); aoExplodir?.(_p, false, explodirLuz(L, _p, _n, alvos, I, LUZ.area * vale, LUZ.raio, 0.8 + 0.4 * b.k)); break }
+        if (bateNoMundo(m, _p, _n)) { b.viva = false; marca(I, _p, _n); const r = explodirLuz(L, _p, _n, alvos, I, LUZ.area * vale, LUZ.raio, 0.8 + 0.4 * b.k); aoExplodir?.(_p, false, r.pegou, r.decidiu); break }
         b.p.copy(_p); b.dist += total / passos
         if (b.dist > BALA.alcance) b.viva = false
       }
@@ -101,7 +113,7 @@ export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | 
     // a bola: o miolo branco e o halo azul, que tremula
     const tam = tamDe(b.k)
     L.miolo.setMatrixAt(i, b.viva ? _m.compose(b.p, _q.identity(), _s.setScalar(tam * 0.55)) : ZERO)
-    L.halo.setMatrixAt(i, b.viva ? _m.compose(b.p, _q.setFromAxisAngle(_n.set(0, 1, 0), b.dist * 3), _s.setScalar(tam * (1 + 0.15 * Math.sin(b.dist * 9)))) : ZERO)
+    L.halo.setMatrixAt(i, b.viva ? _m.compose(b.p, _q.setFromAxisAngle(_n.set(0, 1, 0), b.dist * 3), _s.setScalar(tam * (1 + LUZ.halo * Math.sin(b.dist * 9)))) : ZERO)
     if (b.viva) algo = true
   })
   L.miolo.visible = L.halo.visible = algo
@@ -114,7 +126,7 @@ export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | 
     if (vivaE) {
       const u = e.t / D.dura, abre = 1 - (1 - u) ** 3
       L.exps.setMatrixAt(i, _m.compose(e.p, _q.identity(), _s.setScalar(0.2 + D.tam * e.tam * abre)))
-      L.exps.setColorAt(i, _cor.copy(COR).multiplyScalar(0.5 * (1 - u) ** 2)) // fraca: aditiva, por cima de tudo, não pode estourar a tela
+      L.exps.setColorAt(i, _cor.copy(COR).multiplyScalar(D.forca * (1 - u) ** 2)) // fraca: aditiva, por cima de tudo, não pode estourar a tela
       e.t += dt; viva = true
     } else if (e.t < 99) { e.t = 99; L.exps.setMatrixAt(i, ZERO) }
   })

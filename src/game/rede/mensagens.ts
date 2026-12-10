@@ -52,6 +52,7 @@ export type Msg =
   | ({ t: 'pose' } & Pose)
   | { t: 'tiro'; arma: 'pistola' | 'escopeta' | 'besta'; de: V3; para: V3 }
   | { t: 'luz'; de: V3; para: V3; k: number } // o tiro carregado da Proteluz (a bola de luz, com a força k)
+  | { t: 'luzBate'; p: V3 } // a bola de luz explodiu num inimigo (onde): lá, a cópia explode ali
   | { t: 'granada'; de: V3; v: V3; id: number } // a granada de luz saiu da mão (de onde e com que velocidade)
   | { t: 'estoura'; id: number; p: V3 } // a granada de luz explodiu (onde): lá, a cópia explode também
   | { t: 'porta'; id: string; aberta: boolean; lado: 'a' | 'b' }

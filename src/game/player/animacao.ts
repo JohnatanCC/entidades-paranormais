@@ -233,7 +233,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   // a mão da arma fica fechada nela (mirando, o indicador vai para o gatilho); a esquerda fecha na bomba da escopeta
   // ou, mirando a pistola, por cima da direita
   // (a lamparina erguida: a esquerda fecha na alça)
-  const A = a.anim.arma, mirada = A.mira > 0.5 && !!a.arma
+  const A = a.anim.arma, mirada = A.mira > MIRA.primeira + 0.2 && !!a.arma // (acima da arma meio levantada da primeira pessoa)
   const direita: PoseMao | undefined = !a.arma ? gesto[0] : mirada ? 'segurar' : POSE_DA_ARMA[a.arma]
   const forca: typeof gesto = [direita, lamp > 0.4 ? 'segurar' : maoRecarga ?? (A.esquerda > 0.5 || (mirada && a.arma === 'pistola') ? 'segurar' : gesto[1])]
   if (noLado > 0.5 && !forca[1]) forca[1] = 'aberta' // a mão espalmada no lado
