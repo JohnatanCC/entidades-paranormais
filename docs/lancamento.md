@@ -36,13 +36,23 @@ Uma etapa por vez, na ordem em que o jogador vê. Cada uma termina numa versão 
    capturar a Mãe). **Decidir antes:** qual quarto, e como as falas aparecem (legendas com som de rádio, sem vozes
    gravadas, é o mais barato). A Demo · Intro do submundo não entra aqui (fica para depois).
 3. **A mansão montada.** A planta crua já existe (`maps/mansao-cap1`, `docs/mansao-cap1.md`): decorar (o desenvolvedor no
-   editor; o Claude ajusta), decidir quais portas trancam, a chegada pelo alpendre.
+   editor; o Claude ajusta), decidir quais portas trancam, a chegada pelo alpendre. **E (10/dez):** espalhar os vasos e os
+   caixotes (a fonte de cartuchos de Demantino; sem os 2% de espectral na mansão) e as paredes rachadas como segredos (um
+   cômodo escondido com um kit ou cartuchos).
 4. **Os objetos da Mãe.** A foto (no piano), a pelúcia (na rouparia), a chave (no gabinete, só depois das duas): achar,
    destruir (faz barulho), a chave aparecer, a porta do berçário abrir. **Decidir antes** (em aberto em `docs/jogo.md`):
    destruir os objetos muda a Mãe ou só libera o caminho?
 5. **A Mãe perseguidora.** A inteligência dela na casa: a patrulha cantando, parar para escutar, a caça, abaixar nas portas,
    ficar atordoada com dano (quanto tempo: em aberto). O modelo, as animações e os sons já estão prontos (`src/game/enemies/mae/`),
    e a base da caça já roda no Testar (a aba Entidades, 18/nov: ver, gritar, caçar, a carga e as garradas: `src/game/entidades/`).
+   **Entram aqui (10/dez, a pedido):**
+   - **O barulho chama a Mãe:** atirar, quebrar um vaso ou um caixote, derrubar um entulho fazem um ruído que ela ouve e
+     vem ver (é o "parar para escutar"). Cada tiro vira uma escolha: pegar o item agora ou ficar quieto.
+   - **A travessia (o parkour simples):** sem botão de pulo; em pontos marcados no mapa, o **E** faz o Matheus atravessar
+     (a dica "E · pular" na tela e uma animação curta). Dois tipos no lançamento: **passar por cima de um obstáculo baixo**
+     e **descer um desnível**. A Mãe não usa o atalho (dá a volta): a rota de fuga da perseguição. No editor, uma
+     entidade nova ("travessia", com o ponto de saída e o de chegada; o formato do mapa não muda). Depois do itch: subir,
+     a janela, passar por baixo, e atirar num ponto para liberar o caminho (a corrente que derruba a escada ou a ponte).
 6. **O berçário.** O mapa `bercario-cap1` (a porta troca de mapa), a luta das 4 fases (o berço, o tornado, a chuva), e a
    **captura** (`src/game/capture/`, ainda não existe): a poça e **a lamparina**, que é a armadilha reformulada (17/nov:
    na cintura, acesa; erguida, ilumina a frente e absorve o fantasma; `docs/cap2-sombra.md`, "A lamparina").
