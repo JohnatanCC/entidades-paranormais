@@ -7,6 +7,13 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
 ## A direção (9/nov/2026)
 
 - **Inspirações:** Ghosthunter (PS2) no tom e na captura; Resident Evil 4 na gameplay (câmera sobre o ombro, mirar parado ou devagar).
+- **As vistas (10/dez):** a câmera é **por cima do ombro, fechada** (1,45 m atrás, campo de 52°; era 2,5 m e 60°) ou em
+  **primeira pessoa** (nos olhos, a cabeça escondida, os braços do próprio modelo, sem braços feitos para ela). A tecla
+  **V** troca, e a escolha fica salva nas configurações. Em primeira pessoa o corpo vira com a câmera, e na cambalhota,
+  caído ou engolido a câmera sai sozinha para o ombro e volta quando acaba. A dois, cada um escolhe a sua; o outro
+  sempre vê o corpo inteiro. Os números: `CAMERA` e `PRIMEIRA` em `src/game/player/numeros.ts`.
+- **O HUD some explorando (10/dez):** depois de 4 s sem nada acontecer ele some devagar; volta ao mirar, atirar,
+  recarregar, levar golpe, curar, trocar de arma ou cair, e fica na tela com o agente machucado.
 - **A demo é o capítulo 1 inteiro**, jogável do começo ao chefe. A história ainda vai crescer.
 - **Capítulos:** a cada chefe derrotado a mansão muda, porque ela se alimenta dos fantasmas. Na prática, cada capítulo é um mapa.
 - **Mais tarde:** versão para celular, e talvez vender ou publicar de graça.

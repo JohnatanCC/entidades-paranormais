@@ -1,5 +1,7 @@
 /* O HUD conceito C (Hud.tsx): âmbar #e8b765, latão #c89b4a, creme #efe6d6, perigo #c2453a; os tamanhos acompanham a tela */
 .hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-family: var(--body); }
+.hud { transition: opacity .25s; }
+.hud.calmo { opacity: 0; transition: opacity 1.2s; } /* explorando: some devagar; volta rápido */
 .hud svg { display: block; overflow: visible; }
 
 /* a vida: o anel (3/4 de volta), o fôlego por dentro, o ECG, o número e o estado */

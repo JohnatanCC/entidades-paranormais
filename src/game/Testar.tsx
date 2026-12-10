@@ -3,7 +3,7 @@
 // nunca de mão vazia; Q troca entre ela e a escopeta): mira e atira (o coice e o clarão),
 // a escopeta gasta as 4 balas e recarrega, a pistola esquenta e trava (weapons/municao.ts), a bala voa e acerta
 // (weapons/bala.ts); a vida, os kits e a arma vão para o HUD (game/hud: onHud, a cada quadro). Fica dentro do <Canvas>.
-//   clique trava o mouse · WASD anda · Shift corre · Espaço esquiva · E abre e fecha porta · Q troca a arma · R recarrega · mouse olha
+//   clique trava o mouse · WASD anda · Shift corre · Espaço esquiva · E abre e fecha porta · Q troca a arma · R recarrega · V ombro ou primeira pessoa · mouse olha
 //   botão direito mira · botão esquerdo atira · C ergue e baixa a lamparina · Esc volta ao editor (numa fase: o menu
 //   de pausa, screens/Jogo)
 //   (a lamparina fica acesa na cintura, sempre: player/lamparina.ts)
@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LEVEL_H, type AreaAmbiente, type Chunk } from '../maps/types'
-import { useSettings } from '../settings/settings'
+import { getSettings, setSettings, useSettings } from '../settings/settings'
 import { Acoes } from './input/acoes'
 import { ganchos } from '../dev/ganchos'
 import { novaSombraDeChao } from './corpo/sombraDeChao'
@@ -39,10 +39,10 @@ import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
 import type { Expressao } from './player/rosto'
-import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, QUEDA } from './player/numeros'
+import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, PRIMEIRA, QUEDA } from './player/numeros'
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
-import { novoEstadoHud, type EstadoHud } from './hud/Hud'
+import { HUD_FICA, novoEstadoHud, type EstadoHud } from './hud/Hud'
 import { ouvirAgente, somDoKit } from './player/sons'
 import { ouvinte } from '../audio/espaco'
 import { aplicarTremor } from './player/tremor'
@@ -149,6 +149,8 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     lento: { quanto: 0, t: 0, dura: 1 }, // a gosma: o quanto e quanto falta para sumir
     abrir: { t: -1, ponto: new THREE.Vector3() }, // a mão indo à maçaneta (t < 0: não está)
     envio: 0, // s desde a última pose mandada (o teste online)
+    hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
+    fora: 1, // 0..1: o quanto a câmera está fora do corpo (0 = nos olhos; 1 = no ombro)
   })
   const sairRef = useRef(onSair); sairRef.current = onSair
   // Esc: o menu de pausa (numa fase) ou sair (o Testar do editor); com o menu aberto, quem cuida do Esc é o menu
@@ -228,6 +230,11 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       if (e.code === 'KeyK') { est.current.cair = true; return } // testar a queda
       if (e.code === 'KeyJ') { est.current.golpe = true; return } // testar um golpe
       if (e.code === 'KeyM') { momento('mae-chegando'); return } // testar um momento de luz
+      if (e.code === 'KeyV' && !e.repeat) { // a vista: ombro ou primeira pessoa (fica salva nas configurações)
+        const vista = getSettings().vista === 'ombro' ? 'primeira' : 'ombro'
+        setSettings({ vista }); est.current.msg = vista === 'ombro' ? 'Vista: ombro' : 'Vista: primeira pessoa'; est.current.msgT = 2
+        return
+      }
       const n = /^Digit(\d)$/.exec(e.code)?.[1]
       if (n === undefined) return
       const d = Number(n)
@@ -354,6 +361,8 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     const clicou = acoes.clicou(), recarrega = acoes.recarregar()
     j.mira = quer
     passoJogador(j, acoes, s.camYaw, mundo, dt)
+    const primeira = getSettings().vista === 'primeira'
+    if (primeira && j.esquiva < 0 && !caido) j.yaw = s.camYaw // em primeira pessoa o corpo olha para onde a câmera olha
     // as portas: a mais perto na frente (do corpo ou da câmera); E abre, fecha ou diz por que não
     animarPortas(portas, dt)
     const porta = portaPerto(mundo, j.x, j.y, j.z, [j.yaw, s.camYaw])
@@ -426,6 +435,12 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = agente.arma
     hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.recarregando = municao.recarga >= 0
     hud.espectral = municao.espectral; hud.carga = 1 - Math.min(1, agente.anim.arma.cd / TIRO.besta.cadencia)
+    // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
+    const V = s.viu
+    if (quer || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma) s.hudT = HUD_FICA
+    else s.hudT -= dt
+    V.vida = vida.atual; V.kits = vida.kits; V.arma = agente.arma
+    hud.calmo = s.hudT <= 0
     hudRef.current(hud)
 
     // a câmera por cima do ombro direito: o braço encolhe na hora ao bater e estica devagar
@@ -436,20 +451,27 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     v.r.set(-Math.cos(s.camYaw), 0, Math.sin(s.camYaw))
     // mirando, a câmera chega mais perto, mais de lado e fecha
     s.mira = amortece(s.mira, quer ? 1 : 0, CAMERA.mira.entra, dt)
-    const M = CAMERA.mira, mk = s.mira, lado = CAMERA.lado + (M.lado - CAMERA.lado) * mk
+    const M = CAMERA.mira, mk = s.mira, B = CAMERA, P = PRIMEIRA, lado = B.lado + (M.lado - B.lado) * mk
     const by = s.pivY + s.altura
     v.de.set(s.pivX, by, s.pivZ).addScaledVector(v.r, lado * 0.45)
-    v.para.set(s.pivX, by, s.pivZ).addScaledVector(v.r, lado).addScaledVector(v.f, -(CAMERA.atras + (M.atras - CAMERA.atras) * mk))
-    v.para.y += CAMERA.acima + (M.acima - CAMERA.acima) * mk
+    v.para.set(s.pivX, by, s.pivZ).addScaledVector(v.r, lado).addScaledVector(v.f, -(B.atras + (M.atras - B.atras) * mk))
+    v.para.y += B.acima + (M.acima - B.acima) * mk
     const k = alcanceCamera(mundo, v.de, v.para)
     s.k = k < s.k ? k : amortece(s.k, k, 3.2, dt)
     cam.position.lerpVectors(v.de, v.para, Math.max(0.1, s.k - 0.03))
+    // a primeira pessoa: nos olhos, um pouco à frente do corpo (sem o atraso do pivô: o corpo não sai do lugar na tela). Na
+    // cambalhota, caído ou engolido, a câmera sai sozinha para o ombro (o corpo aparece) e volta quando a ação acaba
+    const fora = !primeira || j.esquiva >= 0 || caido || j.preso
+    s.fora = amortece(s.fora, fora ? 1 : 0, fora ? P.sai : P.volta, dt)
+    if (s.fora < 0.999) cam.position.lerp(v.vel.set(j.x + Math.sin(s.camYaw) * P.frente, s.pivY + P.olhos, j.z + Math.cos(s.camYaw) * P.frente), 1 - s.fora)
+    agente.head.scale.setScalar(s.fora < 0.2 ? 0.001 : 1) // de dentro, a cabeça some (não fica na frente da câmera)
     // não atravessa o chão nem o teto do andar
     const teto = tetoEm(mundo, cam.position.x, cam.position.z, j.y)
     cam.position.y = Math.max(j.y + 0.25, teto !== null ? Math.min(cam.position.y, teto - 0.2) : cam.position.y)
     cam.lookAt(cam.position.x + v.f.x, cam.position.y + v.f.y, cam.position.z + v.f.z)
     aplicarTremor(cam, dt) // o tremor da tela (o Devora entrando e saindo do chão, a investida...)
-    const fov = CAMERA.fov + CAMERA.fovCorrendo * j.corrida + (M.fov - CAMERA.fov) * mk
+    const fovFora = B.fov + (M.fov - B.fov) * mk, fovDentro = P.fov + (P.fovMira - P.fov) * mk
+    const fov = fovDentro + (fovFora - fovDentro) * s.fora + CAMERA.fovCorrendo * j.corrida
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix() }
   })
 

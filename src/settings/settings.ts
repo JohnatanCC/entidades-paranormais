@@ -9,10 +9,12 @@ export interface Settings {
   musica: number // 0 a 100
   efeitos: number // 0 a 100: os sons do jogo (vozes, passos, golpes), vezes o volume
   sensibilidade: number // 0,2 a 3 (1 = normal)
+  vista: Vista // a câmera: por cima do ombro ou nos olhos (a tecla V troca no jogo)
 }
+export type Vista = 'ombro' | 'primeira'
 
 const KEY = 'entidades.config'
-const DEFAULTS: Settings = { qualidade: 'auto', ajustes: {}, volume: 80, musica: 70, efeitos: 80, sensibilidade: 1 }
+const DEFAULTS: Settings = { qualidade: 'auto', ajustes: {}, volume: 80, musica: 70, efeitos: 80, sensibilidade: 1, vista: 'ombro' }
 
 let state: Settings = load()
 const subs = new Set<() => void>()
@@ -25,6 +27,7 @@ function load(): Settings {
     if (sv && typeof sv === 'object') {
       for (const k of ['volume', 'musica', 'efeitos', 'sensibilidade'] as const) if (typeof sv[k] === 'number') s[k] = sv[k] as number
       if (['auto', 'baixo', 'medio', 'alto', 'ultra'].includes(sv.qualidade as string)) s.qualidade = sv.qualidade as Qualidade
+      if (sv.vista === 'ombro' || sv.vista === 'primeira') s.vista = sv.vista
       // os ajustes: só números, textos curtos e sim/não (um valor que não existe mais é ignorado por quem lê: qualidade.ts)
       if (sv.ajustes && typeof sv.ajustes === 'object') {
         const a: Record<string, unknown> = Object.fromEntries(Object.entries(sv.ajustes).filter(([, v]) => ['number', 'string', 'boolean'].includes(typeof v)))

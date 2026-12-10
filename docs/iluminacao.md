@@ -24,7 +24,9 @@ O que está decidido sobre a luz, como ela é feita e as etapas. Os números fic
   da câmera (de cima e um pouco de lado): o que o jogador olha tem sempre volume, sem custar uma sombra.
 - **O contorno dos personagens** (`src/render/contorno.ts`): as faces do agente e dos fantasmas viradas de lado para a
   câmera acendem um pouco, e o corpo todo tem um mínimo de luz própria. É feito no material deles (nenhuma luz a mais).
-- **A neblina** tem cor e esconde o fundo (depois ajuda o carregamento por blocos: o que está longe some nela).
+- **A neblina** tem cor e esconde o fundo (depois ajuda o carregamento por blocos: o que está longe some nela). Mais
+  curta desde 10/dez, para o escuro engolir a distância: no `corredor` 0,085 (metade some a ~10 m, quase tudo a ~18 m;
+  não se vê o fim), na `mansao` 0,045 e no momento `mae-chegando` 0,12. A arena da Demo · Inimigos usa a da mansão.
 - **O céu da noite** (11/nov, nos três níveis; `src/game/luz/ceu.ts`): uma cúpula em volta da câmera com o degradê do
   alto até o horizonte, as estrelas (quadradinhos que cintilam) e a lua em pixels. Uma malha e um material (uma chamada
   de desenho), desenhada por último e no fundo: só gasta nos pixels onde o céu aparece. O horizonte é a cor da neblina,

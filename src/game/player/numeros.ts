@@ -38,12 +38,12 @@ export const CABELO = {
 export const TREMOR = { leve: 0.03, medio: 0.07, forte: 0.14, longe: 30, rapidez: 38, giro: 0.35 }
 
 export const CAMERA = {
-  atras: 2.5, // m atrás do agente
-  lado: 0.56, // m para a direita
-  acima: 0.16,
+  atras: 1.45, // m atrás do agente (10/dez: o ombro fechado; era 2,5)
+  lado: 0.5, // m para a direita
+  acima: 0.02,
   altura: 1.6, // a altura do pivô (o ombro) acima dos pés
   alturaEsquiva: 1.25, // na cambalhota o pivô desce
-  fov: 60,
+  fov: 52,
   fovCorrendo: 3, // abre um pouco correndo
   sens: 0.0022, // radianos por pixel do mouse (× a sensibilidade das configurações)
   pitchMin: -0.95,
@@ -51,6 +51,10 @@ export const CAMERA = {
   mira: { atras: 1.25, lado: 0.62, acima: 0.06, fov: 46, entra: 10 }, // mirando: mais perto, mais de lado, fechada; entra = quão rápido (por s)
   alcanceMira: 25, // m: até onde a mira procura o que está embaixo dela (o demônio, a parede, o chão: a arma e a bala vão para lá)
 }
+
+// A primeira pessoa (10/dez; a tecla V troca com o ombro, a escolha fica nas configurações): a câmera nos olhos, a cabeça
+// escondida, os braços do modelo (sem braços próprios). Na cambalhota, caído ou engolido, sai sozinha para o ombro e volta
+export const PRIMEIRA = { olhos: 1.63, frente: 0.14, fov: 72, fovMira: 58, sai: 12, volta: 6 } // a altura dos olhos, m à frente do meio do corpo; quão rápido sai para o ombro e volta (por s)
 
 // O andar (player/passada.ts e animacao.ts): o tamanho do passo e quanto o quadril, o tronco e os braços acompanham.
 // Depois cada personagem ganha os seus (a Lara mais leve, o Victor mais lento)

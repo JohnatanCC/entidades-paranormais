@@ -23,8 +23,11 @@ export interface EstadoHud {
   calor: number; travada: number // a pistola: 0..1 e s que ainda fica travada
   balas: number; recarregando: boolean // a escopeta
   espectral: number; carga: number // a besta: a munição espectral e o quanto já armou de novo (0..1)
+  calmo: boolean // explorando, sem nada acontecendo: o HUD some (a tela limpa dá mais medo)
 }
-export const novoEstadoHud = (): EstadoHud => ({ vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
+/** s que o HUD ainda fica na tela depois de mirar, atirar, recarregar, levar um golpe, curar ou trocar de arma. */
+export const HUD_FICA = 4
+export const novoEstadoHud = (): EstadoHud => ({ calmo: false, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
 
 /** O chefe em cima: o nome e cada barra de vida (0..1, da esquerda; a da direita esvazia primeiro). */
 export interface ChefeHud { nome: string; barras: number[] }
@@ -70,6 +73,7 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
     const visto: Record<string, unknown> = {} // só mexe no documento quando muda
     const muda = <T,>(k: string, v: T, f: (v: T) => void) => { if (visto[k] !== v) { visto[k] = v; f(v) } }
     painel.current = (e) => {
+      muda('cm', e.calmo, (v) => r.classList.toggle('calmo', v))
       // a vida: o anel, o número e o estado
       const f = Math.max(0, Math.min(1, e.vida)), st = f > 0.6 ? 0 : f > 0.3 ? 1 : 2
       muda('vf', Math.round(f * 500), () => { el.vfl.style.strokeDasharray = arco(C_VIDA, f); el.vfl.style.opacity = f < 0.003 ? '0' : '1' })

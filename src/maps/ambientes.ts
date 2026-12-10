@@ -46,7 +46,7 @@ export const AMBIENTES: Record<string, Ambiente> = {
   // dentro da mansão: escuro e quente, o âmbar das lâmpadas manda; o preenchimento frio separa o que não tem lâmpada
   mansao: {
     nome: 'Mansão (interior)', cor: '#e0a050',
-    neblina: '#0d0b0e', densidade: 0.03,
+    neblina: '#0d0b0e', densidade: 0.045, // (10/dez: era 0,03) o fundo de um cômodo grande já some no escuro
     zenite: '#05070f', estrelas: 0.8, lua: 1.5, // o céu que aparece pela janela e pela porta aberta
     ceu: '#a79cc0', chao: '#4a3828', forca: 1.3,
     preenchimento: '#9fb0d8', forcaPreenchimento: 0.5,
@@ -58,7 +58,7 @@ export const AMBIENTES: Record<string, Ambiente> = {
   // corredores e lugares de passagem: mais fechado e mais frio, a neblina mais perto
   corredor: {
     nome: 'Corredor', cor: '#7f6fa8',
-    neblina: '#08090d', densidade: 0.045,
+    neblina: '#08090d', densidade: 0.085, // (10/dez: era 0,045) metade some a ~10 m, quase tudo a ~18 m: não se vê o fim do corredor
     zenite: '#04060c', estrelas: 0.6, lua: 1.4,
     ceu: '#8a92b8', chao: '#34292a', forca: 1.8,
     preenchimento: '#8fa4d0', forcaPreenchimento: 0.8,
@@ -133,7 +133,7 @@ export const MOMENTOS: Record<string, Momento> = {
   // a Mãe chegando: tudo esfria e perde a cor, a neblina fecha, os cantos da tela pesam, as luzes estouram
   'mae-chegando': {
     entra: 0.5, dura: 4, sai: 2.5,
-    muda: { neblina: '#060a12', densidade: 0.08, estrelas: 0.2, ceu: '#5f78b0', forca: 0.6, forcaPreenchimento: 0.25, forcaContorno: 1.4, brilho: 1.2, sombras: '#c8d8ff', luzes: '#dfe8ff', saturacao: 0.45, contraste: 1.25, vinheta: 0.85 },
+    muda: { neblina: '#060a12', densidade: 0.12, estrelas: 0.2, ceu: '#5f78b0', forca: 0.6, forcaPreenchimento: 0.25, forcaContorno: 1.4, brilho: 1.2, sombras: '#c8d8ff', luzes: '#dfe8ff', saturacao: 0.45, contraste: 1.25, vinheta: 0.85 },
   },
   // o alarme da instalação (as cenas do capítulo 0 seguram enquanto ele toca: game/luz, segurarMomento): tudo puxa para
   // o vermelho da luz de aviso, a neblina fecha, os cantos pesam
