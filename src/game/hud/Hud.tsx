@@ -2,13 +2,13 @@
 //   embaixo à esquerda, o anel da vida (em %, a linha do ECG e o estado: bem, cuidado, perigo) com o fôlego por dentro,
 //   e o selo dos kits (zerado, o anel do tempo até o próximo); embaixo à direita, o mostrador da arma (a silhueta, o
 //   anel do calor da pistola, as 4 balas da escopeta ou a besta armando, com os virotes que a munição espectral dá; a
-//   próxima arma em cima: a do Q) e o nome;
+//   secundária em cima: a do Q) e o nome; no meio, a roda de armas (a rodinha do mouse, do laboratório) enquanto está aberta;
 //   em cima, as barras de vida do chefe (quando tem).
 // Leve: o desenho é feito uma vez; a cada quadro o jogo chama atualizar() e só muda no documento o que mudou.
-// Fica para depois: as legendas (quando houver falas), a roda de armas (Tab) e os avisos de controle.
+// Fica para depois: as legendas (quando houver falas) e os avisos de controle.
 import { useEffect, useRef, type MutableRefObject } from 'react'
-import { ARMAS, proximaArma, type Arma } from '../player/arma'
-import { KITS } from '../player/numeros'
+import { ARMAS, NA_RODA, type Arma } from '../player/arma'
+import { AGENTE, KITS } from '../player/numeros'
 import { MUNICAO } from '../weapons/numeros'
 
 const VIROTE = MUNICAO.besta.porTiro
@@ -19,7 +19,8 @@ export interface EstadoHud {
   vida: number // 0..1
   folego: number; folegoTravado: boolean // 0..1
   kits: number; novoKit: number // s até o próximo kit (com 0)
-  arma: Arma | null
+  arma: Arma | null; secundaria: Arma | null // a da mão e a do Q
+  roda: boolean; aponta: number; ponteiro: number | null // a roda de armas: aberta, a fatia apontada (−1 nenhuma) e o ângulo
   calor: number; travada: number // a pistola: 0..1 e s que ainda fica travada
   balas: number; recarregando: boolean // a escopeta
   espectral: number; carga: number // a besta: a munição espectral e o quanto já armou de novo (0..1)
@@ -31,7 +32,7 @@ export interface EstadoHud {
 }
 /** s que o HUD ainda fica na tela depois de mirar, atirar, recarregar, levar um golpe, curar ou trocar de arma. */
 export const HUD_FICA = 4
-export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
+export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, secundaria: null, roda: false, aponta: -1, ponteiro: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
 
 /** O chefe em cima: o nome e cada barra de vida (0..1, da esquerda; a da direita esvazia primeiro). */
 export interface ChefeHud { nome: string; barras: number[] }
@@ -54,6 +55,22 @@ const pedaco = (C_ARMA * 0.75 - VAO * (BALAS - 1)) / BALAS
 /** os n primeiros pedaços cheios (o resto vazio) */
 const pedacos = (n: number) => (n <= 0 ? `0 ${C_ARMA}` : Array.from({ length: n }, (_, i) => (i < n - 1 ? `${pedaco} ${VAO}` : `${pedaco} ${C_ARMA}`)).join(' '))
 
+// a roda de armas (do laboratório, dh-wheel): quatro fatias (em cima, à direita, embaixo, à esquerda: NA_RODA), cada uma
+// com a silhueta e, por cima, o arco do que ela tem (o calor da pistola, as balas da escopeta, a munição da besta, os kits)
+const R_ARCO = 92
+function fatias() {
+  const P = (a: number, r: number) => `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`
+  const fatia = (a0: number, a1: number, r0: number, r1: number) => `M${P(a0, r1)} A${r1} ${r1} 0 0 1 ${P(a1, r1)} L${P(a1, r0)} A${r0} ${r0} 0 0 0 ${P(a0, r0)} Z`
+  return NA_RODA.map((k, i) => {
+    const c = -Math.PI / 2 + (i * Math.PI) / 2, g = 0.035, ix = Math.cos(c) * 62, iy = Math.sin(c) * 62
+    const a0 = c - Math.PI / 4 + g + 0.04, len = (Math.PI / 2 - 2 * g - 0.08) * R_ARCO
+    const off = (-R_ARCO * (((a0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI))).toFixed(1) // o arco começa na ponta da fatia
+    return `<g class="sec" data-len="${len.toFixed(1)}"><path class="bg" d="${fatia(c - Math.PI / 4 + g, c + Math.PI / 4 - g, 37, 97)}"/>` +
+      `<circle class="gt" r="${R_ARCO}" style="stroke-dasharray:${len.toFixed(1)} 999;stroke-dashoffset:${off}"/><circle class="ga" r="${R_ARCO}" style="stroke-dasharray:0 999;stroke-dashoffset:${off}"/>` +
+      `<svg class="ic" x="${(ix - 18).toFixed(1)}" y="${(iy - 18).toFixed(1)}" width="36" height="36" viewBox="0 0 64 64" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${SILHUETA[k]}</svg></g>`
+  }).join('')
+}
+
 const DESENHO = `
 <div class="hud-vida"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="bk" cx="100" cy="100" r="97"/><circle class="tr" cx="100" cy="100" r="84" style="stroke-dasharray:${arco(C_VIDA, 1)}"/><circle class="fl" cx="100" cy="100" r="84"/><circle class="str" cx="100" cy="100" r="69" style="stroke-dasharray:${arco(C_FOLEGO, 1)}"/><circle class="sfl" cx="100" cy="100" r="69"/><polyline class="ecg" points="50,112 72,112 80,94 90,134 100,98 108,112 150,112"/></svg><b></b><span></span></div>
 <div class="hud-kit"><div class="selo"><svg class="rg" viewBox="0 0 80 80" aria-hidden="true"><circle class="fl" cx="40" cy="40" r="36"/></svg>${svg('kit')}</div><b></b><span></span></div>
@@ -62,7 +79,8 @@ const DESENHO = `
 <div class="hud-nome"></div>
 <div class="hud-acerto"><i></i><i></i><i></i><i></i></div>
 <div class="hud-perfeita">esquiva perfeita</div>
-<div class="hud-perfeita hud-parry">parry perfeito</div>`
+<div class="hud-perfeita hud-parry">parry perfeito</div>
+<div class="hud-roda"><svg viewBox="-100 -100 200 200" aria-hidden="true">${fatias()}<circle class="meio" r="33"/><circle class="meior" r="30"/><circle class="ptr" r="3" cx="0" cy="-26" opacity="0"/></svg><div class="lbl"><b></b><span></span><em></em></div></div>`
 
 /** Acende de novo a animação de um elemento (tira a classe, força o desenho, põe de volta). */
 function reacender(el: HTMLElement, classe: string, sim = true) {
@@ -81,10 +99,42 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       vida: q('.hud-vida'), vfl: q<SVGElement>('.hud-vida .fl'), vsf: q<SVGElement>('.hud-vida .sfl'), vst: q<SVGElement>('.hud-vida .str'), vb: q('.hud-vida b'), vs: q('.hud-vida span'),
       kit: q('.hud-kit'), kb: q('.hud-kit b'), ks: q('.hud-kit span'), kfl: q<SVGElement>('.hud-kit .rg .fl'),
       arma: q('.hud-arma'), atr: q<SVGElement>('.hud-arma .tr'), afl: q<SVGElement>('.hud-arma .fl'), aic: q('.hud-arma > .ic'), aem: q('.hud-arma > em'),
-      sats: [q('.hud-arma .s1 .ic')], nome: q('.hud-nome'), acerto: q('.hud-acerto'), perfeita: q('.hud-perfeita:not(.hud-parry)'), parry: q('.hud-parry'),
+      sats: [q('.hud-arma .s1 .ic')], roda: q('.hud-roda'), rsec: [...r.querySelectorAll<SVGGElement>('.hud-roda .sec')], rga: [...r.querySelectorAll<SVGCircleElement>('.hud-roda .ga')], rptr: q<SVGCircleElement>('.hud-roda .ptr'), rb: q('.hud-roda .lbl b'), rs: q('.hud-roda .lbl span'), re: q('.hud-roda .lbl em'), nome: q('.hud-nome'), acerto: q('.hud-acerto'), perfeita: q('.hud-perfeita:not(.hud-parry)'), parry: q('.hud-parry'),
     }
     const visto: Record<string, unknown> = {} // só mexe no documento quando muda
     const muda = <T,>(k: string, v: T, f: (v: T) => void) => { if (visto[k] !== v) { visto[k] = v; f(v) } }
+    /** A roda de armas: aberta, a fatia apontada, a da mão e a do Q, os arcos e o texto do meio (só enquanto está aberta). */
+    const roda = (e: EstadoHud) => {
+      muda('ro', e.roda, (v) => el.roda.classList.toggle('on', v))
+      if (!e.roda) return
+      const virotes = Math.floor(e.espectral / VIROTE), kitOk = e.kits > 0 && e.vida < 0.999
+      const k = e.aponta >= 0 ? NA_RODA[e.aponta] : e.arma
+      NA_RODA.forEach((kk, j) => {
+        const f = kk === 'kit' ? Math.min(1, e.kits / KITS.max) : kk === 'pistola' ? e.calor : kk === 'escopeta' ? e.balas / BALAS : Math.min(1, e.espectral / MUNICAO.besta.max)
+        const quente = (kk === 'pistola' && e.travada > 0) || (kk === 'besta' && virotes <= 0)
+        muda('rs' + j, `${j === e.aponta}|${kk === e.arma}|${kk === e.secundaria}|${kk === 'kit' && !kitOk}|${Math.round(f * 100)}|${quente}`, () => {
+          const g = el.rsec[j], ga = el.rga[j]
+          g.classList.toggle('hov', j === e.aponta); g.classList.toggle('cur', kk === e.arma); g.classList.toggle('seg', kk === e.secundaria); g.classList.toggle('off', kk === 'kit' && !kitOk)
+          ga.style.strokeDasharray = `${(Number(g.dataset.len) * f).toFixed(1)} 999`; ga.style.opacity = f < 0.01 ? '0' : ''
+          ga.classList.toggle('hot', quente); ga.classList.toggle('kit', kk === 'kit')
+        })
+      })
+      muda('rp', e.ponteiro === null ? null : Math.round(e.ponteiro * 50), () => {
+        const a = e.ponteiro ?? 0
+        el.rptr.setAttribute('cx', (Math.cos(a) * 26).toFixed(1)); el.rptr.setAttribute('cy', (Math.sin(a) * 26).toFixed(1)); el.rptr.setAttribute('opacity', e.ponteiro === null ? '0' : '1')
+      })
+      // o meio: o nome, como ela está e o que a escolha faz
+      let sub = '', ok = false, nota = ''
+      if (k === 'kit') { sub = e.kits <= 0 ? 'sem kits' : `${e.kits} ${e.kits === 1 ? 'kit' : 'kits'} · ${kitOk ? `+${Math.round((AGENTE.kit / AGENTE.vida) * 100)}% de vida` : 'vida cheia'}`; ok = kitOk }
+      else if (k === 'pistola') sub = e.travada > 0 ? `superaquecida · ${Math.ceil(e.travada)} s` : `sobrecarga ${Math.round(e.calor * 100)}%`
+      else if (k === 'escopeta') sub = `${e.balas} / ${BALAS} balas`
+      else if (k === 'besta') sub = virotes <= 0 ? 'sem munição espectral' : `${virotes} virote${virotes === 1 ? '' : 's'}`
+      if (k && k !== 'kit') nota = k === e.arma ? 'na mão' : k === e.secundaria ? 'a do Q' : 'troca a do Q'
+      muda('rl', `${k}|${sub}|${ok}|${nota}`, () => {
+        el.rb.textContent = k === 'kit' ? 'Kit médico' : k ? NOME[k] : ''
+        el.rs.textContent = sub; el.rs.className = ok ? 'ok' : ''; el.re.textContent = nota
+      })
+    }
     painel.current = (e) => {
       muda('cm', e.calmo, (v) => r.classList.toggle('calmo', v))
       // o marcador de acerto no meio da tela (forte quando o tiro decidiu) e o aviso da esquiva perfeita
@@ -110,9 +160,10 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       // a arma: a silhueta, as outras em volta (a de cima é a próxima do Q), o anel, a linha e o nome
       muda('ak', e.arma, (a) => {
         el.aic.innerHTML = a ? svg(a) : ''
-        el.sats[0].innerHTML = svg(proximaArma(a)) // a do Q (só a outra arma de tiro)
         el.atr.style.strokeDasharray = a === 'escopeta' ? pedacos(BALAS) : a ? arco(C_ARMA, 1) : `0 ${C_ARMA}`
       })
+      muda('a2', e.secundaria, (a) => (el.sats[0].innerHTML = a ? svg(a) : '')) // a do Q
+      roda(e)
       let anel = '', linha = '', sub = '', quente = false, morno = false
       if (e.arma === 'pistola') {
         quente = e.travada > 0; morno = !quente && e.calor >= 0.7

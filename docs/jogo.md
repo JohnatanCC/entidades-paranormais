@@ -268,7 +268,7 @@ luta não é para ser lenta; os ataques dos inimigos são legíveis para o jogad
 | A lamparina (a armadilha reformulada) | C (liga e desliga, 26/nov) | **feita em 18/nov:** na cintura, sempre acesa (a luz amarelada em volta); com o C, erguida para a frente, com o feixe que afasta o Mestre; a captura absorvendo feita em 26/nov (`docs/demonios.md`, "A captura"). Não fica no Q | — | — |
 | Kit médico | F | — | cura 60 | — |
 
-**A Besta espectral (26/nov, a pedido):** entra no Q depois da escopeta (pistola → escopeta → besta). Vai com as duas
+**A Besta espectral (26/nov, a pedido):** a terceira arma de tiro (na roda de armas, embaixo). Vai com as duas
 mãos, como a escopeta (a esquerda no apoio; mirando, a coronha no ombro), mas não vai ao ombro parada. No lugar da corda,
 uma **travessa de luz** que, depois do tiro, volta pelo trilho até a trava em 0,8 s, com o **virote de luz** crescendo junto:
 é assim que se vê que ela armou. No HUD, o anel enche enquanto arma e a linha diz quantos virotes a munição ainda dá; sem
@@ -317,7 +317,15 @@ depois: é grande, mexe no HUD, num menu novo e no que cada inimigo solta; desen
 **Em aberto (decidir na etapa das armas):** a cor do clarão e do tiro de plasma; o vidro da "câmara de sal" no modelo
 da escopeta (o gesto de parado virou "conferir os cartuchos") e os cartuchos de sal do traje, que viram de Demantino.
 
-Trocar: 1/2/3, Q (alterna), rodinha do mouse, ou **Tab segurado = roda de armas**.
+**Trocar (10/dez): a principal e a secundária.** O agente leva sempre duas armas: a **principal**, na mão, e a
+**secundária**. O **Q** alterna as duas. A **roda de armas** (do laboratório) dá acesso rápido a todas: abre **apertando a rodinha do mouse** (o jeito dos
+jogos; o Tab segurado também). Segurando a rodinha, aponte o mouse para a fatia e solte; com um toque rápido, ela fica
+aberta e o clique (ou a rodinha de novo) escolhe. Na roda, em cima a pistola, à direita a escopeta, embaixo a besta e
+à esquerda o kit. A arma escolhida vai para a mão e a que estava na mão vira a secundária (a última que ele pegou fica
+no Q). Aberta, o mouse move só o ponteiro dela (a câmera para) e o clique não atira: o esquerdo escolhe, o direito fecha
+sem trocar; soltar no meio não troca. O tempo não para (a dois não daria). Começa com a pistola na mão e a escopeta no Q.
+Cada fatia tem o arco do que ela tem (o calor da pistola, as balas da escopeta, a munição da besta, os kits) e o meio
+diz o nome, como ela está e se é a da mão, a do Q ou se troca a do Q.
 Mirar: botão direito. Atirar: botão esquerdo. Correr: Shift. Interagir: E.
 
 Os modelos (10/nov) estão em `modelos/armas/` e o agente já segura cada uma (`src/game/player/arma.ts`):
@@ -326,9 +334,8 @@ Os modelos (10/nov) estão em `modelos/armas/` e o agente já segura cada uma (`
   esquerda na bomba, o peito um pouco para trás com o peso; correndo, ela sobe; **mirar também vai ser com as duas**;
 - a lamparina na cintura, do lado esquerdo, balançando pela alça (18/nov; era a armadilha na mão direita).
 
-No Testar e no jogo, o agente **já começa com a pistola na mão e nunca fica de mão vazia** (12/nov); Q troca entre ela
-e a escopeta e R recarrega a
-escopeta. A armadilha saiu da troca (12/nov) e, em 18/nov, virou a lamparina (C ergue): o jogar e o chamar de volta
+No Testar e no jogo, o agente **já começa com a pistola na mão e nunca fica de mão vazia** (12/nov); Q alterna a
+principal e a secundária (10/dez) e R recarrega a escopeta. A armadilha saiu da troca (12/nov) e, em 18/nov, virou a lamparina (C ergue): o jogar e o chamar de volta
 saíram do código.
 
 **Mirar e atirar (10/nov, sem bala ainda):** o botão direito mira; o esquerdo atira (atirar sem mirar levanta a arma
@@ -592,17 +599,16 @@ Números da tabela `T` em `buildDemo()` do laboratório (linha ~7674); a lógica
 
 **Feito em 12/nov** (`src/game/hud/`: Hud.tsx e hud.css), no jogo e no Testar do editor: o anel da vida com o fôlego,
 o selo dos kits, o mostrador da arma (a pistola: o anel do calor, "trava 4 s" piscando; a escopeta: o anel em 4
-pedaços, um por bala, "R · recarregar"; sem arma: "mão livre"). Em cima dele, a outra arma, a do **Q** (12/nov: só as
-duas de tiro; a armadilha saiu da troca). Em cima, na luta do chefe, o nome e as
+pedaços, um por bala, "R · recarregar"; sem arma: "mão livre"). Em cima dele, a secundária, a do **Q** (10/dez). Em cima, na luta do chefe, o nome e as
 barras de vida dele (a da direita esvazia primeiro; a que está sendo gasta tem o contorno). O desenho é feito uma vez;
-a cada quadro só muda o que mudou. **Ficam para depois:** as legendas (quando houver falas), a roda de armas (Tab, com os
-atalhos 1/2/3) e os avisos de controle.
+a cada quadro só muda o que mudou. No meio, a roda de armas enquanto está aberta (a rodinha do mouse; 10/dez). **Ficam para depois:** as legendas (quando houver
+falas) e os avisos de controle.
 
 - **Vida**: anel grande com o número em %, linha de ECG e o estado (bem / cuidado / perigo); o fôlego é um anel por dentro.
 - **Kits**: um selo com a quantidade e um anel que mostra o tempo até o próximo kit (quando está com 0).
 - **Arma**: um mostrador com a silhueta SVG da arma atual (pistola com anel de sino, escopeta de cano duplo, kit),
   o anel da sobrecarga em volta e as outras armas como satélites; o nome da arma embaixo.
-- **Roda de armas** (Tab): latão e âmbar, um arco por arma.
+- **Roda de armas** (a rodinha do mouse ou o Tab, feita em 10/dez): latão e âmbar, um arco por arma.
 - **Legendas e avisos**: embaixo, grandes, empilham (a anterior sobe), ficam bastante tempo (máx(4,2 s, duração × 1,7)), no máximo 3.
 - **Avisos de controle**: um por vez, no lugar em que você precisa, somem quando você faz a ação; se você já fez antes, não aparecem.
 - Cores: âmbar `#e8b765`, latão `#c89b4a`, creme `#efe6d6`, perigo `#c2453a`. Fontes VT323 (títulos) e IBM Plex Mono (texto).

@@ -17,12 +17,13 @@ import { MUNICAO, TIRO } from '../weapons/numeros'
 
 export type Arma = 'pistola' | 'escopeta' | 'besta'
 export const ARMAS: [Arma, string][] = [['pistola', 'Pistola de plasma'], ['escopeta', 'Escopeta de Demantino'], ['besta', 'Besta espectral']]
-/** As que o Q troca, em roda. */
-export const TROCA: Arma[] = ['pistola', 'escopeta', 'besta']
+/** A roda de armas (a rodinha do mouse; do laboratório): em cima, à direita, embaixo e à esquerda. A arma escolhida nela vira a
+ *  principal (na mão) e a que estava na mão vira a secundária; o Q alterna as duas (docs/jogo.md). */
+export const NA_RODA: (Arma | 'kit')[] = ['pistola', 'escopeta', 'besta', 'kit']
+/** O começo: a principal na mão e a secundária. */
+export const ARMAS_DO_COMECO: [Arma, Arma] = ['pistola', 'escopeta']
 /** As que vão com as duas mãos (a esquerda na frente da arma). */
 export const duasMaos = (a: Arma | null) => a === 'escopeta' || a === 'besta'
-/** A próxima do Q: da mão vazia, a primeira; depois, uma e outra. */
-export const proximaArma = (a: Arma | null): Arma => TROCA[(TROCA.indexOf(a as Arma) + 1) % TROCA.length]
 /** A pose da mão que segura cada uma: pistola e escopeta com o indicador fora do gatilho. */
 export const POSE_DA_ARMA: Record<Arma, PoseMao> = { pistola: 'guarda', escopeta: 'guarda', besta: 'guarda' }
 

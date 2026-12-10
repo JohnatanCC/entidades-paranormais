@@ -2,6 +2,26 @@
 .hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-family: var(--body); }
 .hud { transition: opacity .25s; }
 .hud.calmo { opacity: 0; transition: opacity 1.2s; } /* explorando: some devagar; volta rápido */
+
+/* a roda de armas (do laboratório, dh-wheel): no meio da tela enquanto está aberta (a rodinha do mouse) */
+.hud-roda { position: absolute; left: 50%; top: 50%; width: min(500px, 64vmin); aspect-ratio: 1; transform: translate(-50%, -50%) scale(.84); opacity: 0; transition: opacity .09s, transform .12s; }
+.hud-roda.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.hud-roda > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.hud-roda .bg { fill: rgba(11, 10, 9, .9); stroke: #5a4e3c; stroke-width: 1.2; transition: fill .08s; }
+.hud-roda .sec { --cut: #0b0a09; } .hud-roda .sec.hov { --cut: #3a2a12; }
+.hud-roda .sec.seg .bg { stroke: #8a7350; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.hud-roda .sec.cur .bg { stroke: #c89b4a; stroke-width: 2; stroke-dasharray: none; }
+.hud-roda .sec.hov .bg { fill: rgba(58, 42, 18, .95); stroke: #e8b765; stroke-width: 2.4; stroke-dasharray: none; }
+.hud-roda .ic { color: #ead7aa; } .hud-roda .sec.hov .ic { color: #fff3d6; }
+.hud-roda .sec.off .ic, .hud-roda .sec.off .ga { opacity: .3; }
+.hud-roda .gt { fill: none; stroke: #2a2218; stroke-width: 3.5; stroke-linecap: round; }
+.hud-roda .ga { fill: none; stroke: #e8b765; stroke-width: 3.5; stroke-linecap: round; } .hud-roda .ga.hot { stroke: #ff4a3a; } .hud-roda .ga.kit { stroke: #9cff7a; }
+.hud-roda .meio { fill: rgba(11, 10, 9, .94); stroke: #c89b4a; stroke-width: 1.6; } .hud-roda .meior { fill: none; stroke: #5a4628; stroke-width: .8; }
+.hud-roda .ptr { fill: #e8b765; transition: opacity .1s; }
+.hud-roda .lbl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30%; text-align: center; display: grid; gap: 4px; text-shadow: 0 1px 2px #000; }
+.hud-roda .lbl b { font-family: var(--body); font-weight: 600; font-size: clamp(11px, 1.9vmin, 16px); color: #efe6d6; line-height: 1.15; letter-spacing: .05em; text-transform: uppercase; }
+.hud-roda .lbl span { font-family: var(--body); font-size: clamp(10px, 1.5vmin, 13px); letter-spacing: .06em; color: #9a8f80; line-height: 1.25; } .hud-roda .lbl span.ok { color: #b8ffd8; }
+.hud-roda .lbl em { font-family: var(--body); font-style: normal; font-size: clamp(9px, 1.3vmin, 12px); letter-spacing: .08em; color: #c89b4a; text-transform: uppercase; }
 .hud svg { display: block; overflow: visible; }
 
 /* a vida: o anel (3/4 de volta), o fôlego por dentro, o ECG, o número e o estado */

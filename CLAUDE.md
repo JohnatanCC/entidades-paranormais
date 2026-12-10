@@ -207,7 +207,7 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            memória da placa, nível, lâmpadas)
   player/                  o agente: modelo.ts (liga modelos/agente.bbmodel no esqueleto), animacao.ts, maos.ts (os dedos),
                            arma.ts (a arma na mão; a escopeta com as duas mãos ou no ombro; a besta com as duas mãos, a travessa de luz armando no trilho; o frasco
-                           da pistola com o calor; Q troca no Testar), lamparina.ts (na cintura, acesa; o C ergue e baixa: a mão esquerda, o feixe), proteluz.ts (os braceletes nos
+                           da pistola com o calor; a principal e a secundária: o Q alterna, a roda de armas escolhe), lamparina.ts (na cintura, acesa; o C ergue e baixa: a mão esquerda, o feixe), proteluz.ts (os braceletes nos
                            punhos; o X defende: a guarda, a onda de luz do parry perfeito), mira.ts (mirar: a pose, o coice, a bomba depois do tiro),
                            recarga.ts (a recarga da escopeta: a bolsa, o cartucho, as balas puxadas pela arma), queda.ts (cair sem violência), dano.ts (o tranco de um golpe,
                            machucado), vida.ts (a vida, a invulnerabilidade, os kits, curar ao capturar), parado.ts (a respiração, o
@@ -279,7 +279,7 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            queda), numeros.ts (o ritmo das mensagens, a queda, o deslizar), mensagens.ts (o que vai e volta: a pose, o tiro, a porta, o acerto, a ferida, o retrato do
                            mundo e os instantes das entidades) e Remoto.tsx (o outro jogador, movido pelas poses)
   hud/                     Hud.tsx + hud.css: o HUD conceito C (a vida e o fôlego, os kits, a arma, as barras do chefe); o jogo
-                           conta a cada quadro (EstadoHud) e ele só muda o que mudou; as legendas e a roda de armas vêm depois
+                           conta a cada quadro (EstadoHud) e ele só muda o que mudou; a roda de armas (a rodinha do mouse); as legendas vêm depois
   input/                   acoes.ts: ações do jogador (teclado e mouse; depois controle e toque): o jogo lê ações, nunca teclas
   world/                   colisao.ts (paredes, portas, móveis, corrimão, chão, escadas, braço da câmera, a beirada do mapa sem chão, os bloqueios do roteiro), portas.ts (abrir e fechar
                            com E, o estado vivo das portas, onde fica a maçaneta); depois carregar por blocos

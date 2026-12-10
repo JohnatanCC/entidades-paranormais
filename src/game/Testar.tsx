@@ -1,9 +1,9 @@
 // O Testar do criador de mapas: o agente andando no mapa aberto, com a câmera por cima do ombro, colisão, escadas e
 // as lâmpadas acesas, a luz do lugar (a ambientação de cada área do mapa: game/luz) e a arma na mão (começa com a pistola,
-// nunca de mão vazia; Q troca entre ela e a escopeta): mira e atira (o coice e o clarão),
+// nunca de mão vazia; o Q alterna a principal e a secundária, a roda de armas escolhe): mira e atira (o coice e o clarão),
 // a escopeta gasta as 4 balas e recarrega, a pistola esquenta e trava (weapons/municao.ts), a bala voa e acerta
 // (weapons/bala.ts); a vida, os kits e a arma vão para o HUD (game/hud: onHud, a cada quadro). Fica dentro do <Canvas>.
-//   clique trava o mouse · WASD anda · Shift corre · Espaço esquiva · E abre e fecha porta · Q troca a arma · R recarrega · V ombro ou primeira pessoa · mouse olha
+//   clique trava o mouse · WASD anda · Shift corre · Espaço esquiva · E abre e fecha porta · Q a principal e a secundária · a rodinha do mouse: a roda de armas · R recarrega · X defende · V ombro ou primeira pessoa · mouse olha
 //   botão direito mira · botão esquerdo atira · C ergue e baixa a lamparina · Esc volta ao editor (numa fase: o menu
 //   de pausa, screens/Jogo)
 //   (a lamparina fica acesa na cintura, sempre: player/lamparina.ts)
@@ -33,7 +33,7 @@ import { Espectrais, type ControleEspectrais } from './entidades/Espectrais'
 import { EspectraisCopia } from './entidades/EspectraisCopia'
 import type { Jogador } from './entidades/foco'
 import { animarAgente } from './player/animacao'
-import { pegarArma, proximaArma } from './player/arma'
+import { ARMAS_DO_COMECO, NA_RODA, pegarArma, type Arma } from './player/arma'
 import { descartarLamparina, montarLamparina } from './player/lamparina'
 import { montarProteluz, soltarOnda } from './player/proteluz'
 import { novoJogador, passoJogador } from './player/controle'
@@ -45,7 +45,7 @@ import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from '.
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
 import { HUD_FICA, novoEstadoHud, type EstadoHud } from './hud/Hud'
-import { ouvirAgente, somDaProteluz, somDoKit } from './player/sons'
+import { ouvirAgente, somDaProteluz, somDaRoda, somDoKit } from './player/sons'
 import { ouvinte } from '../audio/espaco'
 import { aplicarTremor } from './player/tremor'
 import { absorveOrbe, somDaBala } from './weapons/sons'
@@ -135,7 +135,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     return m
   }, [chunks, levels, portas, semChao])
   // o agente já com a pistola na mão
-  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, 'pistola'); montarLamparina(a); montarProteluz(a); return a }, []), sombra = useMemo(() => novaSombraDeChao(), [])
+  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, ARMAS_DO_COMECO[0]); montarLamparina(a); montarProteluz(a); return a }, []), sombra = useMemo(() => novaSombraDeChao(), [])
 
   // a luz assada de onde o agente está (as lâmpadas sem sombra e as janelas), tirada de novo a cada poucos quadros
   const listaDeBlocos = useMemo(() => Object.values(chunks), [chunks])
@@ -152,6 +152,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     abrir: { t: -1, ponto: new THREE.Vector3() }, // a mão indo à maçaneta (t < 0: não está)
     envio: 0, // s desde a última pose mandada (o teste online)
     perfeitaRecarga: 0, // s até a próxima esquiva perfeita valer
+    secundaria: ARMAS_DO_COMECO[1] as Arma, // a arma do Q (a principal é a da mão)
     guarda: -1, quebrada: 0, // a Proteluz: s desde que ergueu a guarda (−1 = não está); s até poder erguer de novo (a guarda caiu)
     hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null, perfeita: 0, parry: 0 }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
     fora: 1, // 0..1: o quanto a câmera está fora do corpo (0 = nos olhos; 1 = no ombro)
@@ -400,9 +401,15 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     // as portas: a mais perto na frente (do corpo ou da câmera); E abre, fecha ou diz por que não
     animarPortas(portas, dt)
     const porta = portaPerto(mundo, j.x, j.y, j.z, [j.yaw, s.camYaw])
-    // Q: a outra arma (pistola e escopeta; a mão nunca fica vazia)
+    // as armas: a principal (na mão) e a secundária. O Q alterna as duas; a roda de armas (a rodinha do mouse) põe a escolhida na mão e
+    // a que estava na mão vira a secundária; a fatia do kit cura (como o F). A mão nunca fica vazia
     // (trocar corta a recarga: municao.ts, com a outra arma na mão)
-    if (acoes.trocarArma() && !caido) pegarArma(agente, proximaArma(agente.arma))
+    if (caido) acoes.fecharRoda(false)
+    const naRoda = NA_RODA[acoes.escolhaDaRoda()]
+    const empunhar = (nova: Arma) => { if (nova === agente.arma) return; if (agente.arma) s.secundaria = agente.arma; pegarArma(agente, nova) }
+    if (!caido && acoes.trocarArma()) empunhar(s.secundaria)
+    if (!caido && naRoda === 'kit') { if (usarKit(vida)) somDoKit(); else { s.msg = vida.kits <= 0 ? 'Sem kits.' : 'A vida está cheia.'; s.msgT = 1.8 } }
+    else if (!caido && naRoda && naRoda !== 'kit') empunhar(naRoda)
     // (a mão esquerda vai à maçaneta: também na trancada, ele tenta)
     if (acoes.interagir() && porta && !caido) {
       const antes = portas.get(porta.id)?.aberta
@@ -470,12 +477,14 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (quer !== s.mirando) { s.mirando = quer; miraRef.current(quer) }
     // o HUD: o que ele mostra (ele só mexe na tela no que mudou)
     hud.vida = vida.atual / AGENTE.vida; hud.folego = s.j.folego / AGENTE.folego; hud.folegoTravado = s.j.folegoTravado
-    hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = agente.arma
+    hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = agente.arma; hud.secundaria = s.secundaria
+    if (acoes.rodaAberta() && !hud.roda) somDaRoda()
+    hud.roda = acoes.rodaAberta(); hud.aponta = acoes.rodaAponta(); hud.ponteiro = acoes.rodaPonteiro()
     hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.recarregando = municao.recarga >= 0
     hud.espectral = municao.espectral; hud.carga = 1 - Math.min(1, agente.anim.arma.cd / TIRO.besta.cadencia)
     // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
     const V = s.viu
-    if (quer || defende || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
+    if (quer || defende || hud.roda || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
     else s.hudT -= dt
     V.vida = vida.atual; V.kits = vida.kits; V.arma = agente.arma; V.perfeita = hud.perfeita; V.parry = hud.parry
     hud.calmo = s.hudT <= 0

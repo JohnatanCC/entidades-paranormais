@@ -105,6 +105,13 @@ export function somDaProteluz(o: 'perfeito' | 'bloqueio' | 'quebrou') {
   const s = som(); if (!s) return
   ;({ perfeito: parry, bloqueio, quebrou })[o](s, s.ctx.currentTime + 0.005, s.saida)
 }
+/** A roda de armas abrindo (do laboratório): um clique leve e o sopro curto. */
+const roda: Tocar = (s, t, d) => {
+  ruido(s, { t, dur: 0.002, a: 0.0008, r: 0.02, f: 2600, q: 6, gain: 0.045, dest: d })
+  ruido(s, { t, dur: 0.07, a: 0.01, f: 2200, f2: 3200, q: 1.5, gain: 0.018, dest: d })
+  return 0.15
+}
+export function somDaRoda() { const s = som(); if (s) roda(s, s.ctx.currentTime + 0.005, s.saida) }
 /** Usou um kit: o som (o kit não tem animação). */
 export function somDoKit() { const s = som(); if (s) kit(s, s.ctx.currentTime + 0.01, s.saida) }
 
@@ -145,4 +152,4 @@ export function ouvirAgente(a: Agente, e: EstadoAnim, chao: Chao) {
 }
 
 /** As partes, para as provas medirem (provas.sonsArmas). */
-export const PARTES_AGENTE: Parte[] = [['Andando (pedra)', andar], ['Correndo (pedra)', correr], ['Andando (madeira)', andarMadeira], ['Cambalhota', cambalhota], ['Golpe', golpe], ['Queda', queda], ['Kit', kit], ['Proteluz: parry perfeito', parry], ['Proteluz: bloqueio', bloqueio], ['Proteluz: a guarda cai', quebrou]]
+export const PARTES_AGENTE: Parte[] = [['Andando (pedra)', andar], ['Correndo (pedra)', correr], ['Andando (madeira)', andarMadeira], ['Cambalhota', cambalhota], ['Golpe', golpe], ['Queda', queda], ['Kit', kit], ['Proteluz: parry perfeito', parry], ['Proteluz: bloqueio', bloqueio], ['Proteluz: a guarda cai', quebrou], ['Roda de armas', roda]]
