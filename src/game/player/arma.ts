@@ -17,9 +17,14 @@ import { MUNICAO, TIRO } from '../weapons/numeros'
 
 export type Arma = 'pistola' | 'escopeta' | 'besta'
 export const ARMAS: [Arma, string][] = [['pistola', 'Pistola de plasma'], ['escopeta', 'Escopeta de Demantino'], ['besta', 'Besta espectral']]
+/** O que pode estar na mão: uma arma de tiro ou a Proteluz (10/dez: a mão direita livre, as magias de energia espectral;
+ *  player/proteluz.ts). */
+export type NaMao = Arma | 'proteluz'
 /** A roda de armas (a rodinha do mouse; do laboratório): em cima, à direita, embaixo e à esquerda. A arma escolhida nela vira a
- *  principal (na mão) e a que estava na mão vira a secundária; o Q alterna as duas (docs/jogo.md). */
-export const NA_RODA: (Arma | 'kit')[] = ['pistola', 'escopeta', 'besta', 'kit']
+ *  principal (na mão) e a que estava na mão vira a secundária; o Q alterna as duas. A Proteluz é uma troca temporária: na
+ *  mão, o Q vira a granada de luz; escolher outra coisa na roda volta o par de antes (docs/jogo.md). A besta saiu da roda
+ *  em 10/dez (vai ser refeita). */
+export const NA_RODA: (NaMao | 'kit')[] = ['pistola', 'escopeta', 'proteluz', 'kit']
 /** O começo: a principal na mão e a secundária. */
 export const ARMAS_DO_COMECO: [Arma, Arma] = ['pistola', 'escopeta']
 /** As que vão com as duas mãos (a esquerda na frente da arma). */

@@ -15,7 +15,7 @@
 .hud-roda .ic { color: #ead7aa; } .hud-roda .sec.hov .ic { color: #fff3d6; }
 .hud-roda .sec.off .ic, .hud-roda .sec.off .ga { opacity: .3; }
 .hud-roda .gt { fill: none; stroke: #2a2218; stroke-width: 3.5; stroke-linecap: round; }
-.hud-roda .ga { fill: none; stroke: #e8b765; stroke-width: 3.5; stroke-linecap: round; } .hud-roda .ga.hot { stroke: #ff4a3a; } .hud-roda .ga.kit { stroke: #9cff7a; }
+.hud-roda .ga { fill: none; stroke: #e8b765; stroke-width: 3.5; stroke-linecap: round; } .hud-roda .ga.hot { stroke: #ff4a3a; } .hud-roda .ga.kit { stroke: #9cff7a; } .hud-roda .ga.luz { stroke: #6fd2ff; }
 .hud-roda .meio { fill: rgba(11, 10, 9, .94); stroke: #c89b4a; stroke-width: 1.6; } .hud-roda .meior { fill: none; stroke: #5a4628; stroke-width: .8; }
 .hud-roda .ptr { fill: #e8b765; transition: opacity .1s; }
 .hud-roda .lbl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30%; text-align: center; display: grid; gap: 4px; text-shadow: 0 1px 2px #000; }
@@ -70,6 +70,15 @@
 .hud-arma .sat:has(.ic:empty) { display: none; }
 .hud-arma .sat i { position: absolute; left: -10%; top: -14%; font-style: normal; font-weight: 600; font-size: calc(var(--w) * .06); color: #9a8f80; text-shadow: 0 1px 2px #000; }
 .hud-arma .s1 { left: -4%; top: -22%; }
+/* a energia espectral (10/dez): o medidor azul, no estilo da secundária, à esquerda do mostrador */
+.hud-arma .energia { left: -36%; top: 12%; }
+.hud-arma .energia svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.hud-arma .energia .tr, .hud-arma .energia .fl { transform: none; }
+.hud-arma .energia .tr { fill: none; stroke: #16222a; stroke-width: 9; }
+.hud-arma .energia .fl { fill: none; stroke: #6fd2ff; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(111, 210, 255, .55)); transition: stroke-dasharray .2s; }
+.hud-arma .energia b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; font-size: calc(var(--w) * .07); color: #bfeaff; text-shadow: 0 1px 2px #000; }
+.hud-arma .energia.vazia b { color: #5d7480; }
+.hud-arma.magia .fl { stroke: #6fd2ff; } .hud-arma.magia > .ic { color: #d7f3ff; filter: drop-shadow(0 0 6px rgba(111, 210, 255, .35)); }
 .hud-nome { position: absolute; right: calc(max(18px, env(safe-area-inset-right, 0px)) + clamp(124px, 21vmin, 240px) * .98); bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   font-weight: 600; font-size: clamp(12px, 1.7vmin, 19px); letter-spacing: .06em; text-transform: uppercase; color: var(--cream); text-shadow: 0 1px 3px #000; white-space: nowrap; text-align: right; }
 .hud-nome small { display: block; margin-top: 4px; font-weight: 400; font-size: .72em; letter-spacing: .14em; color: #9a8f80; }

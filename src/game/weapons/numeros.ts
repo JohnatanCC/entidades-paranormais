@@ -22,9 +22,11 @@ export const MUNICAO = {
   //   tiro = quanto esquenta por tiro (0..1); pausa = s sem atirar até começar a esfriar (atirando sem parar, não esfria);
   //   esfria = por s, e esfriaRapido depois de `espera` s sem atirar; cheia, trava `trava` s e volta em `volta`
   pistola: { tiro: 0.025, pausa: 0.35, esfria: 0.08, esfriaRapido: 0.25, espera: 2, trava: 5, volta: 0.3 },
-  // a besta gasta munição espectral (26/nov): porTiro de cada virote; inicio = com quanto começa e max = quanto cabe
-  // (ela volta com as orbes: ORBE, embaixo; e cheia ao voltar da queda)
-  besta: { porTiro: 5, inicio: 100, max: 100 },
+  // a energia espectral (10/dez: era a munição da besta, até 100): a Proteluz gasta (o tiro carregado, a granada de luz);
+  // inicio = com quanto começa e max = quanto cabe (ela volta com as orbes: ORBE, embaixo; e cheia ao voltar da queda)
+  espectral: { inicio: 50, max: 50 },
+  // a besta (fora da roda desde 10/dez, para ser refeita): porTiro de energia espectral por virote
+  besta: { porTiro: 5 },
 }
 
 // A bala (weapons/bala.ts; a etapa 4b): os números da tabela do docs/jogo.md. vel = m/s; dano por bala; n = quantas

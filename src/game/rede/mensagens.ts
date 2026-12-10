@@ -19,6 +19,7 @@ export interface Pose {
   p: V3; yaw: number; vel: number; cor: number; esq: number; mov: [number, number]
   mira: 0 | 1; alvo: V3; queda: number; fer: 0 | 1; arma: 'pistola' | 'escopeta' | 'besta' | null; lamp: 0 | 1; alc: [number, number, number, number] | null
   def: 0 | 1 // defendendo com a Proteluz
+  luz: 0 | 1 // a Proteluz empunhada (a mão direita livre, conjurando)
 }
 
 /** Qual entidade: m = Mãe, s = Mestre (o "s" de sombra), g = Gralha; i = a posição dela na lista (a mesma nos dois:

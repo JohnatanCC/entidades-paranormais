@@ -29,6 +29,17 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
     o golpe cortado) quem bateu; o projétil que vem de longe não atordoa ninguém;
   - a dois, a onda vale nos dois (quem manda nos espectrais é o host) e o outro vê a guarda e a onda;
   - **depois:** os golpes que não dá para defender (com o aviso vermelho) e a Mãe e o Mestre reagindo à onda.
+- **A Proteluz como arma (10/dez, a pedido):** ela entra na roda de armas (embaixo, no lugar da besta) como a forma de
+  fazer magias com a **energia espectral** (até **50**; as orbes dos acertos continuam enchendo; o medidor azul em % fica
+  ao lado do Q no HUD). Empunhada, é uma **troca temporária**: a mão direita fica livre, aberta na frente para conjurar,
+  o par principal e secundária fica guardado e o Q vira a granada de luz; escolher uma arma na roda volta o par de antes
+  (o kit não tira a Proteluz da mão). O parry funciona também **segurando o botão direito**. As três etapas:
+  - ✅ 1 (10/dez): a energia até 50 e o medidor; a Proteluz na roda; a pose de conjurar; o parry no botão direito;
+  - 2: **o tiro carregado** (o esquerdo): segura e solta; a partir de 0,8 s sai uma bola de energia que explode no
+    contato numa área pequena (35 de dano + 10 na área); segurando até 1,4 s, ela sai mais rápida e mais forte, até 55
+    (+ 10); solto antes de 0,8 s, não sai nada. Cada tiro gasta 1 de energia;
+  - 3: **a granada de luz** (o Q, com a Proteluz na mão): arremessada, com física pesada (de perto); explode no contato com
+    um inimigo ou 1,5 s depois de cair, com 50 de dano na área; gasta 15 de energia.
 - **O HUD some explorando (10/dez):** depois de 4 s sem nada acontecer ele some devagar; volta ao mirar, atirar,
   recarregar, levar golpe, curar, trocar de arma ou cair, e fica na tela com o agente machucado.
 - **A demo é o capítulo 1 inteiro**, jogável do começo ao chefe. A história ainda vai crescer.
@@ -268,7 +279,7 @@ luta não é para ser lenta; os ataques dos inimigos são legíveis para o jogad
 | A lamparina (a armadilha reformulada) | C (liga e desliga, 26/nov) | **feita em 18/nov:** na cintura, sempre acesa (a luz amarelada em volta); com o C, erguida para a frente, com o feixe que afasta o Mestre; a captura absorvendo feita em 26/nov (`docs/demonios.md`, "A captura"). Não fica no Q | — | — |
 | Kit médico | F | — | cura 60 | — |
 
-**A Besta espectral (26/nov, a pedido):** a terceira arma de tiro (na roda de armas, embaixo). Vai com as duas
+**A Besta espectral (26/nov, a pedido):** **fora da roda desde 10/dez** (vai ser refeita; o código e o modelo ficam). Vai com as duas
 mãos, como a escopeta (a esquerda no apoio; mirando, a coronha no ombro), mas não vai ao ombro parada. No lugar da corda,
 uma **travessa de luz** que, depois do tiro, volta pelo trilho até a trava em 0,8 s, com o **virote de luz** crescendo junto:
 é assim que se vê que ela armou. No HUD, o anel enche enquanto arma e a linha diz quantos virotes a munição ainda dá; sem
@@ -282,7 +293,7 @@ inimigo solta uma bolinha de luz que vale **0,5 de munição espectral** (mudou 
 orbes de 5 ao morrer). Por tiro e não por dano: a pistola de plasma, que atira rápido e nunca acaba, é quem carrega melhor
 (5 tiros por segundo = 2,5 de munição por segundo acertando tudo; um virote custa 5). A escopeta solta uma por bago que
 acerta (até 5); a besta, uma por virote. A orbe salta, desce e fica boiando a 35 cm do chão; a 2,4 m do agente voa até ele e
-é absorvida (um pingo de vidro); sem ninguém pegar, some em 15 s, piscando no fim. A munição não passa de 100. A dois, cada
+é absorvida (um pingo de vidro); sem ninguém pegar, some em 15 s, piscando no fim. A energia não passa de 50 (10/dez; era 100). A dois, cada
 jogador vê e pega as suas (as que as balas dele soltaram): não vão pela rede. Uma malha só, até 80 na cena.
 
 **A recarga da escopeta (decidida e feita em 12/nov; mudada no mesmo dia):** leva **1 s por bala que falta** (1 bala
@@ -320,7 +331,7 @@ da escopeta (o gesto de parado virou "conferir os cartuchos") e os cartuchos de 
 **Trocar (10/dez): a principal e a secundária.** O agente leva sempre duas armas: a **principal**, na mão, e a
 **secundária**. O **Q** alterna as duas. A **roda de armas** (do laboratório) dá acesso rápido a todas: abre **apertando a rodinha do mouse** (o jeito dos
 jogos; o Tab segurado também). Segurando a rodinha, aponte o mouse para a fatia e solte; com um toque rápido, ela fica
-aberta e o clique (ou a rodinha de novo) escolhe. Na roda, em cima a pistola, à direita a escopeta, embaixo a besta e
+aberta e o clique (ou a rodinha de novo) escolhe. Na roda, em cima a pistola, à direita a escopeta, embaixo a Proteluz e
 à esquerda o kit. A arma escolhida vai para a mão e a que estava na mão vira a secundária (a última que ele pegou fica
 no Q). Aberta, o mouse move só o ponteiro dela (a câmera para) e o clique não atira: o esquerdo escolhe, o direito fecha
 sem trocar; soltar no meio não troca. O tempo não para (a dois não daria). Começa com a pistola na mão e a escopeta no Q.

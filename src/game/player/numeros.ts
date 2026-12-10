@@ -35,7 +35,12 @@ export const PROTELUZ = {
   // a pose: a mão esquerda erguida na frente do rosto, o antebraço atravessado (pega = o pulso, no espaço do peito; polo
   // = para onde o cotovelo aponta); sobe e desce = quão rápido (por s)
   guarda: { pega: [-0.03, 0.47, 0.34] as [number, number, number], polo: [1, -0.3, 0.45] as [number, number, number], sobe: 18, desce: 9 },
-  gema: { parada: 0.35, guarda: 0.8, onda: 2.2 }, // o brilho da gema: guardada, na guarda e no instante da onda
+  // empunhada (10/dez, a Proteluz na roda): o pulso direito na frente (pega, no espaço do peito), o punho fechado e reto
+  // com o antebraço, pronto para conjurar; a aura azul no bracelete: tamanho (m), forca (a opacidade), pulso (quanto oscila)
+  // e ritmo (rad/s)
+  conjura: { pega: [-0.19, 0.27, 0.3] as [number, number, number], polo: [-1, -0.6, -0.2] as [number, number, number], sobe: 10, desce: 8 },
+  aura: { tamanho: 0.32, forca: 0.85, pulso: 0.18, ritmo: 4 },
+  gema: { parada: 0.35, guarda: 0.8, conjura: 1.2, onda: 2.2 }, // o brilho da gema: guardada, na guarda, empunhada e no instante da onda
 }
 
 // Os kits médicos (docs/jogo.md): o HUD mostra no selo ao lado da vida

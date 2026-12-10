@@ -6,7 +6,7 @@ import type { Agente } from './modelo'
 import { maoNoPonto } from './alcancar'
 import { animarArma, maoNaBomba, POSE_DA_ARMA, posturaDaEscopeta } from './arma'
 import { animarLamparina, erguerLamparina } from './lamparina'
-import { animarProteluz, erguerGuarda } from './proteluz'
+import { animarProteluz, erguerConjuro, erguerGuarda } from './proteluz'
 import { animarMolas } from '../corpo/molas'
 import { animarMaos, type PoseMao } from './maos'
 import { AGENTE, ANDAR, CORRER, PARADO, QUEDA, TRANSICAO } from './numeros'
@@ -33,6 +33,7 @@ export interface EstadoAnim {
   municao?: Municao // a munição (weapons/municao.ts): a recarga da escopeta e o calor da pistola aparecem no corpo e na arma
   alcanca?: { ponto: THREE.Vector3; t: number } // a mão esquerda vai a um ponto do mundo (a maçaneta da porta); t = s desde o começo do gesto
   lamparina?: boolean // erguida (o C liga e desliga): a mão esquerda ergue a lamparina para a frente (lamparina.ts)
+  conjura?: boolean // a Proteluz empunhada (sem arma na mão): a mão direita pronta para conjurar (proteluz.ts)
   guarda?: boolean // defendendo com a Proteluz (o X): a mão esquerda na frente do rosto (proteluz.ts); a lamparina desce
 }
 
@@ -216,6 +217,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   // a lamparina erguida (o C): por cima da bomba e da pistola mirando (a mão esquerda larga a arma)
   const lamp = erguerLamparina(a, !!e.lamparina && !e.guarda && q < 0, solto, dt)
   const naGuarda = erguerGuarda(a, !!e.guarda && q < 0, solto, dt) // a guarda da Proteluz: por cima da lamparina e da bomba
+  const naMagia = erguerConjuro(a, !!e.conjura && !a.arma && q < 0, solto, dt) // a Proteluz empunhada: a mão direita
   // machucado: a mão esquerda segura o lado, quando está livre (não está na bomba, na pistola mirando, na lamparina nem na guarda)
   const Ar = a.anim.arma, ocupada = Math.max(Ar.esquerda, a.arma === 'pistola' ? Ar.mira : 0, Ar.recarga, lamp, naGuarda)
   const noLado = maoNoLado(a, (1 - ocupada) * solto)
@@ -235,6 +237,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   if (noLado > 0.5 && !forca[1]) forca[1] = 'aberta' // a mão espalmada no lado
   if (naPorta > 0.4) forca[1] = 'aberta' // a mão espalmada na porta
   if (naGuarda > 0.4) forca[1] = 'punho' // na guarda, o punho fechado
+  if (naMagia > 0.4) forca[0] = 'punho' // conjurando, o punho fechado
   if (q >= 0) forca[1] = undefined // caído: a mão livre solta (a da arma continua nela)
   if (e.mao) animarMaos(a, e.mao, 1, dt, m.tempo, forca)
   else animarMaos(a, 'punho', rolando ? 1 : 0.6 * run * Math.min(1, amp), dt, m.tempo, forca)

@@ -83,12 +83,12 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
     s.yaw = angulo(s.yaw, P.yaw, SEGUE.remoto, dt)
     a.root.rotation.y = s.yaw
     sombra.position.set(r.x, r.y + 0.03, r.z)
-    if (P.arma && a.arma !== P.arma) pegarArma(a, P.arma)
+    if (a.arma !== P.arma) pegarArma(a, P.arma) // a Proteluz empunhada: a mão vazia
     if (s.quadro++ % 4 === 0) { const p: [number, number, number] = [r.x, r.y + 1, r.z]; assa(p, null, p, andarDe(r.y), luz); limitarLampadas(luz); iluminarObjeto(a.root, luz) }
     v.alvo.set(...P.alvo)
     const ea: EstadoAnim = {
       velocidade: P.vel, corrida: P.cor, esquiva: P.esq, mover: P.mov, mira: { quer: !!P.mira, alvo: v.alvo },
-      queda: P.queda >= 0 ? P.queda : undefined, ferido: !!P.fer, lamparina: !!P.lamp, guarda: !!P.def,
+      queda: P.queda >= 0 ? P.queda : undefined, ferido: !!P.fer, lamparina: !!P.lamp, guarda: !!P.def, conjura: !!P.luz,
       alcanca: P.alc ? { ponto: v.mao.set(P.alc[0], P.alc[1], P.alc[2]), t: P.alc[3] } : undefined,
     }
     animarAgente(a, ea, dt)

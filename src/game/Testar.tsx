@@ -50,7 +50,6 @@ import { ouvinte } from '../audio/espaco'
 import { aplicarTremor } from './player/tremor'
 import { absorveOrbe, somDaBala } from './weapons/sons'
 import { som } from '../audio/sintese'
-import { TIRO } from './weapons/numeros'
 import { passoGolpes } from '../render/golpe'
 import { gatilho } from './weapons/tiro'
 import { atirar, novasBalas, passoBalas, pontoMirado, type Alvejavel } from './weapons/bala'
@@ -153,6 +152,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     envio: 0, // s desde a última pose mandada (o teste online)
     perfeitaRecarga: 0, // s até a próxima esquiva perfeita valer
     secundaria: ARMAS_DO_COMECO[1] as Arma, // a arma do Q (a principal é a da mão)
+    magia: false, principal: ARMAS_DO_COMECO[0] as Arma, // a Proteluz empunhada (troca temporária) e a principal guardada enquanto isso
     guarda: -1, quebrada: 0, // a Proteluz: s desde que ergueu a guarda (−1 = não está); s até poder erguer de novo (a guarda caiu)
     hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null, perfeita: 0, parry: 0 }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
     fora: 1, // 0..1: o quanto a câmera está fora do corpo (0 = nos olhos; 1 = no ombro)
@@ -388,9 +388,10 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         if (s.levanta >= LEVANTAR.tempo) { rede.con.enviar({ t: 'levanta' }); s.levanta = 0 }
       } else { s.levanta = 0; s.dicaDois = `Segure E · levantar ${rede.outro.nome}` }
     } else s.levanta = 0
-    // a Proteluz (o X segurado): a guarda (não na cambalhota; caída sem fôlego, só volta depois de um tempo)
+    // a Proteluz (o X segurado; empunhada, também o botão direito): a guarda (não na cambalhota; caída sem fôlego, só volta
+    // depois de um tempo)
     s.quebrada -= dt
-    const defende = acoes.defender() && !caido && !j.preso && j.esquiva < 0 && s.quebrada <= 0
+    const defende = (acoes.defender() || (s.magia && acoes.mirar())) && !caido && !j.preso && j.esquiva < 0 && s.quebrada <= 0
     s.guarda = defende ? (s.guarda < 0 ? 0 : s.guarda + dt) : -1
     const quer = !caido && !j.preso && !defende && (acoes.mirar() || acoes.atirar()) && !!agente.arma
     const clicou = acoes.clicou(), recarrega = acoes.recarregar()
@@ -402,14 +403,20 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     animarPortas(portas, dt)
     const porta = portaPerto(mundo, j.x, j.y, j.z, [j.yaw, s.camYaw])
     // as armas: a principal (na mão) e a secundária. O Q alterna as duas; a roda de armas (a rodinha do mouse) põe a escolhida na mão e
-    // a que estava na mão vira a secundária; a fatia do kit cura (como o F). A mão nunca fica vazia
+    // a que estava na mão vira a secundária; a fatia do kit cura (como o F). A Proteluz é uma troca temporária: a mão fica
+    // livre para conjurar e o par fica guardado (o Q vira a granada de luz, na próxima etapa); escolher uma arma na roda
+    // volta o par de antes
     // (trocar corta a recarga: municao.ts, com a outra arma na mão)
     if (caido) acoes.fecharRoda(false)
     const naRoda = NA_RODA[acoes.escolhaDaRoda()]
-    const empunhar = (nova: Arma) => { if (nova === agente.arma) return; if (agente.arma) s.secundaria = agente.arma; pegarArma(agente, nova) }
-    if (!caido && acoes.trocarArma()) empunhar(s.secundaria)
+    const empunhar = (nova: Arma) => {
+      if (s.magia) { s.magia = false; pegarArma(agente, s.principal) } // larga a Proteluz: volta a principal guardada
+      if (nova === agente.arma) return; if (agente.arma) s.secundaria = agente.arma; pegarArma(agente, nova)
+    }
+    if (!caido && acoes.trocarArma() && !s.magia) empunhar(s.secundaria)
+    if (!caido && naRoda === 'proteluz' && !s.magia) { s.magia = true; if (agente.arma) s.principal = agente.arma; pegarArma(agente, null) }
     if (!caido && naRoda === 'kit') { if (usarKit(vida)) somDoKit(); else { s.msg = vida.kits <= 0 ? 'Sem kits.' : 'A vida está cheia.'; s.msgT = 1.8 } }
-    else if (!caido && naRoda && naRoda !== 'kit') empunhar(naRoda)
+    else if (!caido && naRoda && naRoda !== 'kit' && naRoda !== 'proteluz') empunhar(naRoda)
     // (a mão esquerda vai à maçaneta: também na trancada, ele tenta)
     if (acoes.interagir() && porta && !caido) {
       const antes = portas.get(porta.id)?.aberta
@@ -439,14 +446,14 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (agente.arma === 'escopeta' && !caido && (recarrega || (atira && municao.balas === 0))) recarregar(municao)
     else if (agente.arma === 'escopeta' && atira && clicou && municao.balas > 0) cortarRecarga(municao)
     passoMunicao(municao, agente.arma, j.esquiva < 0 && !caido, dt)
-    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende }
+    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso }
     animarAgente(agente, ea, dt)
     // o teste online: a minha pose para o outro, 20 vezes por segundo
     if (rede && (s.envio += dt) >= 1 / RITMO.pose) {
       s.envio = Math.min(s.envio - 1 / RITMO.pose, 1 / RITMO.pose) // guarda o resto (a 60 quadros, 20 por segundo certinhos)
       rede.con.enviar({ t: 'pose', p: [r2(j.x), r2(j.y), r2(j.z)], yaw: r2(j.yaw), vel: r2(j.velocidade), cor: r2(j.corrida), esq: r2(ea.esquiva), mov: [r2(mover[0]), r2(mover[1])],
         mira: quer ? 1 : 0, alvo: v3(v.alvo), queda: caido ? r2(j.caido) : -1, fer: ea.ferido ? 1 : 0, arma: agente.arma,
-        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null, def: defende ? 1 : 0 })
+        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null, def: defende ? 1 : 0, luz: s.magia ? 1 : 0 })
     }
     if (agente.arma === 'besta' && atira && clicou && !temTiro(municao, 'besta')) { s.msg = 'Sem munição espectral.'; s.msgT = 1.8 }
     if (gatilho(agente, atira && temTiro(municao, agente.arma), dt)) {
@@ -477,16 +484,16 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (quer !== s.mirando) { s.mirando = quer; miraRef.current(quer) }
     // o HUD: o que ele mostra (ele só mexe na tela no que mudou)
     hud.vida = vida.atual / AGENTE.vida; hud.folego = s.j.folego / AGENTE.folego; hud.folegoTravado = s.j.folegoTravado
-    hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = agente.arma; hud.secundaria = s.secundaria
+    hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = s.magia ? 'proteluz' : agente.arma; hud.secundaria = s.magia ? 'granada' : s.secundaria
     if (acoes.rodaAberta() && !hud.roda) somDaRoda()
     hud.roda = acoes.rodaAberta(); hud.aponta = acoes.rodaAponta(); hud.ponteiro = acoes.rodaPonteiro()
     hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.recarregando = municao.recarga >= 0
-    hud.espectral = municao.espectral; hud.carga = 1 - Math.min(1, agente.anim.arma.cd / TIRO.besta.cadencia)
+    hud.espectral = municao.espectral
     // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
     const V = s.viu
-    if (quer || defende || hud.roda || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
+    if (quer || defende || hud.roda || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || hud.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
     else s.hudT -= dt
-    V.vida = vida.atual; V.kits = vida.kits; V.arma = agente.arma; V.perfeita = hud.perfeita; V.parry = hud.parry
+    V.vida = vida.atual; V.kits = vida.kits; V.arma = hud.arma; V.perfeita = hud.perfeita; V.parry = hud.parry
     hud.calmo = s.hudT <= 0
     hudRef.current(hud)
 
