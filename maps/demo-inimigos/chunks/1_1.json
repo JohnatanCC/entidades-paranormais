@@ -2989,5 +2989,34 @@
   }
  ],
  "decals": [],
- "points": []
+ "points": [
+  {
+   "id": "entulho-4",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    26,
+    0,
+    22.5
+   ],
+   "params": {
+    "tipo": "entulho",
+    "vira": 10
+   }
+  },
+  {
+   "id": "entulho-6",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    21,
+    0,
+    26
+   ],
+   "params": {
+    "tipo": "entulho",
+    "vira": 60
+   }
+  }
+ ]
 }

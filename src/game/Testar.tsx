@@ -29,6 +29,7 @@ import { r2, v3 } from './rede/mensagens'
 import { RITMO } from './rede/numeros'
 import { Remoto } from './rede/Remoto'
 import { Entidades } from './entidades/Entidades'
+import { Entulhos } from './entidades/Entulhos'
 import { Espectrais, type ControleEspectrais } from './entidades/Espectrais'
 import { EspectraisCopia } from './entidades/EspectraisCopia'
 import type { Jogador } from './entidades/foco'
@@ -593,6 +594,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   return <>
     <Iluminacao ambiente={ambiente} areas={areas} em={agente.root.position} />
     <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} />
+    <Entulhos chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     {!rede || rede.con.papel === 'host' ? <Espectrais chunks={listaDeBlocos} fase={naFase} rede={rede} /> : <EspectraisCopia fase={naFase} rede={rede} />}
     {rede ? <Remoto con={rede.con} modelo={rede.outro.modelo} nome={rede.outro.nome} fase={naFase} assa={assa} /> : <Boneco fase={naFase} assa={assa} />}
   </>

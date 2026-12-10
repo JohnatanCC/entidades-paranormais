@@ -2971,5 +2971,20 @@
   }
  ],
  "decals": [],
- "points": []
+ "points": [
+  {
+   "id": "entulho-2",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    19.5,
+    0,
+    12
+   ],
+   "params": {
+    "tipo": "entulho",
+    "vira": -20
+   }
+  }
+ ]
 }

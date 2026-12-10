@@ -50,6 +50,15 @@ caixas de espectrais.
    com 30% da vida, atordoado, fraco e a captura; `docs/demonios.md`).
 3. ~~A inteligência do Asa do terror e ele nas hordas~~ (feita em 26/nov: longe do agente, a bomba a cada 6 s, as 3 com 30%
    da vida, o teletransporte com o aviso, fraco e a captura; `docs/demonios.md`). As hordas passaram a 6.
+4. ~~O entulho com ectoplasma~~ (feita em 10/dez, a pedido): um monte de tijolo, pedra e madeira da altura de uma porta,
+   numa base de 1 m (a colisão e o alvo também), com a gosma azul pulsando (o chamariz de que quebra, sem ícone). Fica na aba Entidades do criador de mapas ('entulho'): segura o
+   agente e os inimigos, tem 50 de vida e leva tiro de qualquer arma (cada acerto solta energia, como num inimigo).
+   Quebrado, estoura em pedaços, deixa uma poça de ectoplasma por uns 6 s e, com 50% de chance, solta um espectral fraco
+   (a Sombra ou, em 40% dessas vezes, a Asa). A dois, o host decide. Seis no salão. `game/entidades/Entulhos.tsx`, os
+   números em `game/entidades/numeros.ts` (ENTULHO).
+5. A parede rachada (a próxima): uma abertura nova, como a porta, com as bordas rachadas e o brilho azul nas fendas; com
+   50 de vida, quebra, solta energia e o buraco fica aberto com as bordas rachadas. No editor, pela ferramenta de
+   aberturas.
 
 O que pode vir depois (ninguém pediu ainda): os três fantasmas grandes na aba Entidades do criador de mapas; mais de um
 Asa do terror ao mesmo tempo (a bola de luz da carga é uma só para todos).

@@ -64,6 +64,8 @@ export type Msg =
   | { t: 'esp'; l: RetratoEsp[] }
   | { t: 'espEv'; i: number; a: AcaoEsp; v?: string; s?: string; n?: number; p?: V3; q?: V3; f?: 0 | 1 }
   | { t: 'acertoE'; i: number; dano: number; d: V3 }
+  | { t: 'entulho'; i: number; m: '' | 's' | 'a' } // o entulho i quebrou (o host manda) e o espectral que saiu dele
+  | { t: 'entulhoAcerto'; i: number; dano: number } // convidado → host: a minha bala pegou o entulho i
   | { t: 'roteiro'; titulo: string; dica?: string }
   | { t: 'lento'; q: number; dura: number }
   /** o parry perfeito da Proteluz: a onda saiu de p (o golpe veio de q). O host empurra os espectrais; os dois veem a onda */

@@ -148,7 +148,7 @@ src/
                            e de cada janela num ponto, com as paredes bloqueando; o objeto que acende não estoura com a própria luz), loader.ts (o jogo lê a pasta), storage.ts (o editor lê, grava,
                            exporta e importa; o pacote MapBundle), textures.ts (o catálogo: cada nome, o uso e a cor; a imagem é texturas/<nome>.png),
                            objetos.ts (o catálogo de móveis e lâmpadas, em dados: nome, tamanho, apoio; a forma vem do modelo),
-                           entidades.ts (o catálogo das entidades que a aba Entidades põe no mapa: a Mãe, o Mestre, a Gralha, a caixa de espectrais e os números dela: caixaDe),
+                           entidades.ts (o catálogo das entidades que a aba Entidades põe no mapa: a Mãe, o Mestre, a Gralha, a caixa de espectrais e os números dela: caixaDe; o entulho),
                            corrimao.ts (o corrimão automático das escadas, calculado do mapa; o editor desenha em editor/corrimaoMesh.ts)
   editor/                  MapEditor (a tela, conceito B), Gaveta (o catálogo embaixo), Icones, Inspetor (a janela flutuante),
                            Medida (a etiqueta ao construir), FerramentaContaGotas, MapManager (o gerenciador de mapas), MapView + wallMesh (desenha;
@@ -164,7 +164,7 @@ modelos/                   os modelos do Blockbench (.bbmodel), lidos direto pel
                            nicolas.bbmodel, victor.bbmodel e leonardo.bbmodel (o mesmo esqueleto do agente), objetos/<tipo>.bbmodel,
                            aberturas/<tipo>.bbmodel (as portas e janelas; a porta da instalação, a de contenção, a do elevador e a janela da instalação, do capítulo 0), armas/<nome>.bbmodel (pistola, escopeta, besta, lamparina, proteluz; e o cartucho da recarga),
                            fantasmas/<nome>.bbmodel (a Mãe; a Gralha e o Mestre, do capítulo 2, ainda fora do jogo), demonios/<nome>.bbmodel (os Sombrios: o Assombrado, a Asa sombria, o Devora almas),
-                           espectrais/<nome>.bbmodel (o jogo novo: os Sombrios repintados, a Sombra espectral, a Asa espectral e o Devora espectros; o Manto espectral e o Asa do terror; docs/demonios.md)
+                           entidades/entulho.bbmodel (o entulho com ectoplasma), espectrais/<nome>.bbmodel (o jogo novo: os Sombrios repintados, a Sombra espectral, a Asa espectral e o Devora espectros; o Manto espectral e o Asa do terror; docs/demonios.md)
 public/musica/             as músicas do jogo (menu.mp3: o menu e o criador de mapas; batalha.mp3: as hordas e devorador.mp3:
                            o chefe, na Demo · Intro; perseguicao-gralhas.mp3 e perseguicao-mae.mp3: as perseguições; tensao.mp3 e
                            capitulo-0 a 2.mp3: o ambiente e os menus dos capítulos, ainda sem tocar)
@@ -198,7 +198,7 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            a sequência de garradas; as músicas das perseguições), foco.ts (com dois jogadores, quem cada uma
                            ataca: a distância e o dano que levou de cada um; docs/teste-online.md), Boneco.tsx (a Lara parada no
                            Testar, tecla L, para testar o foco), Espectrais.tsx (as caixas de espectrais e as hordas de um roteiro, pelo fase.espectrais; a dois, só no host, que manda o retrato e os instantes; EspectraisCopia.tsx, as cópias no convidado; os fantasmas, o Devora espectros, o Manto espectral e o Asa do terror, dividem o fraco e a captura: invocam, caçam, perdem o
-                           foco e patrulham em volta da caixa; o Devora espectros: caça, cospe crias, fica fraco e é capturado), luz.ts
+                           foco e patrulham em volta da caixa; o Devora espectros: caça, cospe crias, fica fraco e é capturado), Entulhos.tsx (o entulho com ectoplasma: a gosma que pulsa, 50 de vida, quebra, a poça (poca.ts) e o espectral na sorte; a dois, o host decide), luz.ts
                            (quem está no feixe da lamparina: o Mestre recua, a captura começa) e numeros.ts
   Testar.tsx               o Testar do editor: o agente andando no mapa aberto (câmera, colisão, luz do jogo), em tela cheia;
                            numa fase, dá ao roteiro o controle do agente (AgenteNaFase: ferir, engolir, cuspir, a gosma, o ponto de volta)

@@ -59,3 +59,11 @@ export const APRIMORADO = { chance: 0.05, vida: 2, dano: 1.25, ritmo: 1.25, tama
 /** A dois (as demos com um amigo; docs/teste-online.md): a vida dos espectrais vezes quanto, quantos retratos por segundo
  *  o host manda e a cada quanto (s) cada espectral da horda escolhe de novo quem caça (o jogador mais perto). */
 export const DOIS = { vida: 1.5, retrato: 15, troca: 0.5 }
+
+// o entulho com ectoplasma (Entulhos.tsx; a aba Entidades, maps/entidades.ts): vida = quanto aguenta (qualquer arma;
+// cada acerto solta energia espectral, como num inimigo); raio = o tamanho dele contra o agente e os inimigos (m); caixa =
+// as meias medidas onde a bala acerta (m, do chão para cima: y é a meia altura); chance = a chance de sair um espectral
+// ao quebrar; asa = dessas vezes, a chance de ser a Asa (senão a Sombra); pulso = o brilho da gosma (ritmo em rad/s, o
+// mínimo e o máximo: o chamariz de que ele quebra); treme = o tranco ao levar um tiro (s); estouro = quantos pedaços
+// voam; poca = a poça de ectoplasma que fica (m de raio; s abrindo, parada e secando)
+export const ENTULHO = { vida: 50, raio: 0.5, caixa: [0.5, 1.05, 0.5], chance: 0.5, asa: 0.4, pulso: { ritmo: 3.2, min: 0.55, max: 1.6 }, treme: 0.18, estouro: 60, poca: { raio: 1.15, cresce: 0.25, fica: 4, seca: 2 } }
