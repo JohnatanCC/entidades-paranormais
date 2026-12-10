@@ -10,11 +10,13 @@ import { aplicarBrilho } from '../../render/brilho'
 import { chaoEm, temChao, tetoEm, type Mundo } from '../world/colisao'
 import { faiscas, marca, type Impactos } from './impacto'
 import { BALA, TIRO } from './numeros'
+import { multiplicadorDano } from '../tempo'
 
 /** Quem pode levar tiro: uma caixa alinhada com o mundo (o centro e as meias medidas, m) e o que fazer quando a bala
  *  acerta. */
 /** atravessa: a bala passa por ele (avisa que acertou e segue: o Mestre, que é sombra) */
-export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3) => void; atravessa?: boolean }
+/** acerta devolve true quando o tiro decidiu (estourou o inimigo ou deixou o fantasma fraco): a mira marca diferente. */
+export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3) => boolean | void; atravessa?: boolean }
 /** p está dentro da caixa do alvo? */
 export const dentro = (a: Alvejavel, p: THREE.Vector3) => Math.abs(p.x - a.c.x) < a.m.x && Math.abs(p.y - a.c.y) < a.m.y && Math.abs(p.z - a.c.z) < a.m.z
 type ArmaDeTiro = 'pistola' | 'escopeta' | 'besta'
@@ -111,9 +113,10 @@ export function pontoMirado(m: Mundo, alvos: Alvejavel[], de: THREE.Vector3, dir
 
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _dir = new THREE.Vector3()
 /** Um quadro: as balas andam em passos curtos; a primeira coisa que encontram (um alvo, uma caixa, o chão, o teto) as para.
- *  aoBater: onde bateu (o som: weapons/sons.ts), e se foi num alvo. */
-export function passoBalas(B: Balas, dt: number, m: Mundo, alvos: Alvejavel[], I: Impactos, aoBater?: (p: THREE.Vector3, arma: ArmaDeTiro, alvo: boolean) => void) {
+ *  aoBater: onde bateu (o som: weapons/sons.ts), se foi num alvo e se o tiro decidiu (estourou, deixou fraco). */
+export function passoBalas(B: Balas, dt: number, m: Mundo, alvos: Alvejavel[], I: Impactos, aoBater?: (p: THREE.Vector3, arma: ArmaDeTiro, alvo: boolean, decisivo: boolean) => void) {
   let algo = false
+  const vale = multiplicadorDano() // logo depois da esquiva perfeita, a bala vale mais (game/tempo.ts)
   B.balas.forEach((b, i) => {
     if (!b.viva) return
     const total = b.v.length() * dt, passos = Math.max(1, Math.ceil(total / BALA.passo))
@@ -122,10 +125,10 @@ export function passoBalas(B: Balas, dt: number, m: Mundo, alvos: Alvejavel[], I
       _p.copy(b.p).addScaledVector(b.v, dt / passos)
       // um alvo (o primeiro que a bala atravessa)
       const alvo = alvos.find((a) => a !== b.passou && dentro(a, _p))
-      if (alvo?.atravessa) { b.passou = alvo; alvo.acerta(BALA[b.arma].dano, _p.clone(), _dir.clone()) } // passa por ele e segue
-      else if (alvo) { b.viva = false; alvo.acerta(BALA[b.arma].dano, _p.clone(), _dir.clone()); faiscas(I, _p, _n.copy(_dir).negate(), TIRO[b.arma].cor, 3); aoBater?.(_p, b.arma, true); break }
+      if (alvo?.atravessa) { b.passou = alvo; alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone()) } // passa por ele e segue
+      else if (alvo) { b.viva = false; const decidiu = !!alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone()); faiscas(I, _p, _n.copy(_dir).negate(), TIRO[b.arma].cor, 3); aoBater?.(_p, b.arma, true, decidiu); break }
       // o chão (onde tem: no mapa sem chão, o vazio não para a bala), o teto e as caixas (paredes, portas, objetos)
-      if (bateNoMundo(m, _p, _n)) { b.viva = false; faiscas(I, _p, _n, TIRO[b.arma].cor); marca(I, _p, _n); aoBater?.(_p, b.arma, false); break }
+      if (bateNoMundo(m, _p, _n)) { b.viva = false; faiscas(I, _p, _n, TIRO[b.arma].cor); marca(I, _p, _n); aoBater?.(_p, b.arma, false, false); break }
       b.p.copy(_p); b.dist += total / passos
       if (b.dist > BALA.alcance) b.viva = false
     }

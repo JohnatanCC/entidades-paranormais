@@ -24,10 +24,14 @@ export interface EstadoHud {
   balas: number; recarregando: boolean // a escopeta
   espectral: number; carga: number // a besta: a munição espectral e o quanto já armou de novo (0..1)
   calmo: boolean // explorando, sem nada acontecendo: o HUD some (a tela limpa dá mais medo)
+  // contadores (o HUD acende quando mudam): os acertos da bala; o último que decidiu (estourou ou deixou fraco); as
+  // esquivas perfeitas
+  acerto: number; decisivo: number; perfeita: number
+  parry: number // os parries perfeitos da Proteluz
 }
 /** s que o HUD ainda fica na tela depois de mirar, atirar, recarregar, levar um golpe, curar ou trocar de arma. */
 export const HUD_FICA = 4
-export const novoEstadoHud = (): EstadoHud => ({ calmo: false, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
+export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: 1 })
 
 /** O chefe em cima: o nome e cada barra de vida (0..1, da esquerda; a da direita esvazia primeiro). */
 export interface ChefeHud { nome: string; barras: number[] }
@@ -55,7 +59,16 @@ const DESENHO = `
 <div class="hud-kit"><div class="selo"><svg class="rg" viewBox="0 0 80 80" aria-hidden="true"><circle class="fl" cx="40" cy="40" r="36"/></svg>${svg('kit')}</div><b></b><span></span></div>
 <div class="hud-arma"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="bk" cx="100" cy="100" r="97"/><circle class="tr" cx="100" cy="100" r="86"/><circle class="fl" cx="100" cy="100" r="86"/><circle class="in" cx="100" cy="100" r="68"/></svg><div class="ic"></div><em></em>
   <div class="sat s1"><div class="ic"></div><i>Q</i></div></div>
-<div class="hud-nome"></div>`
+<div class="hud-nome"></div>
+<div class="hud-acerto"><i></i><i></i><i></i><i></i></div>
+<div class="hud-perfeita">esquiva perfeita</div>
+<div class="hud-perfeita hud-parry">parry perfeito</div>`
+
+/** Acende de novo a animação de um elemento (tira a classe, força o desenho, põe de volta). */
+function reacender(el: HTMLElement, classe: string, sim = true) {
+  el.classList.remove(classe); void el.offsetWidth
+  if (sim) el.classList.add(classe)
+}
 
 /** O HUD por cima da cena. `painel` recebe a função que o jogo chama a cada quadro. */
 export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => void) | null> }) {
@@ -68,12 +81,16 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       vida: q('.hud-vida'), vfl: q<SVGElement>('.hud-vida .fl'), vsf: q<SVGElement>('.hud-vida .sfl'), vst: q<SVGElement>('.hud-vida .str'), vb: q('.hud-vida b'), vs: q('.hud-vida span'),
       kit: q('.hud-kit'), kb: q('.hud-kit b'), ks: q('.hud-kit span'), kfl: q<SVGElement>('.hud-kit .rg .fl'),
       arma: q('.hud-arma'), atr: q<SVGElement>('.hud-arma .tr'), afl: q<SVGElement>('.hud-arma .fl'), aic: q('.hud-arma > .ic'), aem: q('.hud-arma > em'),
-      sats: [q('.hud-arma .s1 .ic')], nome: q('.hud-nome'),
+      sats: [q('.hud-arma .s1 .ic')], nome: q('.hud-nome'), acerto: q('.hud-acerto'), perfeita: q('.hud-perfeita:not(.hud-parry)'), parry: q('.hud-parry'),
     }
     const visto: Record<string, unknown> = {} // só mexe no documento quando muda
     const muda = <T,>(k: string, v: T, f: (v: T) => void) => { if (visto[k] !== v) { visto[k] = v; f(v) } }
     painel.current = (e) => {
       muda('cm', e.calmo, (v) => r.classList.toggle('calmo', v))
+      // o marcador de acerto no meio da tela (forte quando o tiro decidiu) e o aviso da esquiva perfeita
+      muda('ac', e.acerto, (v) => { if (v) { el.acerto.classList.toggle('forte', e.decisivo === v); reacender(el.acerto, 'on') } })
+      muda('pf', e.perfeita, (v) => { if (v) reacender(el.perfeita, 'on') })
+      muda('pr', e.parry, (v) => { if (v) reacender(el.parry, 'on') })
       // a vida: o anel, o número e o estado
       const f = Math.max(0, Math.min(1, e.vida)), st = f > 0.6 ? 0 : f > 0.3 ? 1 : 2
       muda('vf', Math.round(f * 500), () => { el.vfl.style.strokeDasharray = arco(C_VIDA, f); el.vfl.style.opacity = f < 0.003 ? '0' : '1' })

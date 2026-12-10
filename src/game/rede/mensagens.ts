@@ -18,6 +18,7 @@ export type V3 = [number, number, number]
 export interface Pose {
   p: V3; yaw: number; vel: number; cor: number; esq: number; mov: [number, number]
   mira: 0 | 1; alvo: V3; queda: number; fer: 0 | 1; arma: 'pistola' | 'escopeta' | 'besta' | null; lamp: 0 | 1; alc: [number, number, number, number] | null
+  def: 0 | 1 // defendendo com a Proteluz
 }
 
 /** Qual entidade: m = Mãe, s = Mestre (o "s" de sombra), g = Gralha; i = a posição dela na lista (a mesma nos dois:
@@ -59,6 +60,8 @@ export type Msg =
   | { t: 'acertoE'; i: number; dano: number; d: V3 }
   | { t: 'roteiro'; titulo: string; dica?: string }
   | { t: 'lento'; q: number; dura: number }
+  /** o parry perfeito da Proteluz: a onda saiu de p (o golpe veio de q). O host empurra os espectrais; os dois veem a onda */
+  | { t: 'onda'; p: V3; q: V3 }
   | { t: 'levanta' }
   | { t: 'voltar' }
   | { t: 'ping'; h: number }

@@ -35,15 +35,17 @@ import type { Jogador } from './entidades/foco'
 import { animarAgente } from './player/animacao'
 import { pegarArma, proximaArma } from './player/arma'
 import { descartarLamparina, montarLamparina } from './player/lamparina'
+import { montarProteluz, soltarOnda } from './player/proteluz'
 import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
 import type { Expressao } from './player/rosto'
-import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, PRIMEIRA, QUEDA } from './player/numeros'
+import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA } from './player/numeros'
+import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from './tempo'
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
 import { HUD_FICA, novoEstadoHud, type EstadoHud } from './hud/Hud'
-import { ouvirAgente, somDoKit } from './player/sons'
+import { ouvirAgente, somDaProteluz, somDoKit } from './player/sons'
 import { ouvinte } from '../audio/espaco'
 import { aplicarTremor } from './player/tremor'
 import { absorveOrbe, somDaBala } from './weapons/sons'
@@ -133,7 +135,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     return m
   }, [chunks, levels, portas, semChao])
   // o agente já com a pistola na mão
-  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, 'pistola'); montarLamparina(a); return a }, []), sombra = useMemo(() => novaSombraDeChao(), [])
+  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, 'pistola'); montarLamparina(a); montarProteluz(a); return a }, []), sombra = useMemo(() => novaSombraDeChao(), [])
 
   // a luz assada de onde o agente está (as lâmpadas sem sombra e as janelas), tirada de novo a cada poucos quadros
   const listaDeBlocos = useMemo(() => Object.values(chunks), [chunks])
@@ -149,7 +151,9 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     lento: { quanto: 0, t: 0, dura: 1 }, // a gosma: o quanto e quanto falta para sumir
     abrir: { t: -1, ponto: new THREE.Vector3() }, // a mão indo à maçaneta (t < 0: não está)
     envio: 0, // s desde a última pose mandada (o teste online)
-    hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
+    perfeitaRecarga: 0, // s até a próxima esquiva perfeita valer
+    guarda: -1, quebrada: 0, // a Proteluz: s desde que ergueu a guarda (−1 = não está); s até poder erguer de novo (a guarda caiu)
+    hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null, perfeita: 0, parry: 0 }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
     fora: 1, // 0..1: o quanto a câmera está fora do corpo (0 = nos olhos; 1 = no ombro)
   })
   const sairRef = useRef(onSair); sairRef.current = onSair
@@ -166,6 +170,14 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   // o controle do agente para o roteiro da fase (os inimigos ferem, o Devora engole e cospe, a gosma deixa lento)
   const naFase = useMemo<AgenteNaFase>(() => {
     const escurecer = (k: number) => { const s = est.current; if (s.escuro !== k) { s.escuro = k; escuroRef.current(k) } }
+    // o parry perfeito: a onda de luz sai do agente; quem manda nos espectrais (sozinho, ou o host) empurra e atordoa;
+    // a dois, o outro vê a onda (e o host, se fui eu o convidado, empurra)
+    const parry = (de: THREE.Vector3) => {
+      soltarOnda(agente); somDaProteluz('perfeito'); pausar(LUTA.pausa.decisivo); hud.parry++
+      const p = agente.root.position
+      if (rede?.con.papel !== 'convidado') f.espectrais?.onda(p, de)
+      rede?.con.enviar({ t: 'onda', p: v3(p), q: v3(de) })
+    }
     const preso = (sim: boolean) => { const s = est.current; s.j.preso = sim; agente.root.visible = !sim; sombra.visible = !sim; escurecer(sim ? ENGOLIDO.escuro : 0) }
     const f: AgenteNaFase = {
       agente, mundo, aoVoltar: null, alvos: [], jogadores: [], espectrais: null, lamparina: { ergue: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1) },
@@ -173,11 +185,25 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       ferir: (dano, de, sempre = false) => {
         const s = est.current, j = s.j, E = AGENTE.esquiva.invul
         if (j.caido >= 0 || vida.atual <= 0) return false
-        if (!sempre && j.esquiva >= E[0] && j.esquiva <= E[1]) return false // a cambalhota escapa
+        if (!sempre && j.esquiva >= E[0] && j.esquiva <= E[1]) { // a cambalhota escapa
+          // no último instante (o golpe pegou o começo da cambalhota): a esquiva perfeita (game/tempo.ts)
+          if (j.esquiva <= LUTA.perfeita.janela && s.perfeitaRecarga <= 0) { s.perfeitaRecarga = LUTA.perfeita.recarga; esquivaPerfeita(); hud.perfeita++ }
+          return false
+        }
+        // a Proteluz (o Alt): só o golpe da frente; no último instante, o parry perfeito; senão, menos dano e o fôlego
+        if (!sempre && s.guarda >= 0) {
+          const g = Math.atan2(de.x - j.x, de.z - j.z) - j.yaw
+          if (Math.abs(Math.atan2(Math.sin(g), Math.cos(g))) < PROTELUZ.frente) {
+            if (s.guarda <= PROTELUZ.janela) { parry(de); return false }
+            if (j.folego >= PROTELUZ.custo) { j.folego -= PROTELUZ.custo; j.folegoParado = 0; dano *= 1 - PROTELUZ.reduz; somDaProteluz('bloqueio') }
+            else { s.guarda = -1; s.quebrada = PROTELUZ.quebra; somDaProteluz('quebrou') } // sem fôlego: a guarda cai
+          }
+        }
         if (sempre) vida.atual = Math.max(0, vida.atual - dano)
         else if (tomarDano(vida, dano)) { // o tranco vem de onde o golpe veio (no espaço dele: 0 = de frente, π/2 = da esquerda)
           const dx = de.x - j.x, dz = de.z - j.z, sy = Math.sin(j.yaw), cy = Math.cos(j.yaw)
           tranco(agente, Math.atan2(dx * cy - dz * sy, dx * sy + dz * cy))
+          pausar(LUTA.pausa.golpe) // o golpe pesa
         } else return false
         if (vida.atual <= 0) s.cair = true
         return true
@@ -201,7 +227,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     }
     f.jogadores.push({ nome: rede?.nome ?? 'Matheus', p: agente.root.position, pode: f.pode, ferir: (dano, de) => f.ferir(dano, de), lamparina: f.lamparina })
     return f
-  }, [agente, mundo, sombra, vida])
+  }, [agente, mundo, sombra, vida, hud, rede])
   const montou = useRef(aoMontar); montou.current = aoMontar
   useEffect(() => { montou.current?.(naFase) }, [naFase])
   // o teste online: as portas que o outro abriu ou fechou, e o que pegou em mim (o host decide: game/entidades)
@@ -295,6 +321,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       if (document.pointerLockElement === el) document.exitPointerLock()
       const c = camera as THREE.PerspectiveCamera
       c.fov = 50; c.updateProjectionMatrix() // o campo de visão do editor
+      zerarTempo() // nenhuma pausa ou câmera lenta sobra para a próxima fase
     }
   }, [gl, scene, agente, sombra, acoes, camera, balas, impactos, esc])
 
@@ -302,7 +329,10 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   const v = useMemo(() => ({ f: new THREE.Vector3(), r: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3(), alvo: new THREE.Vector3(), vel: new THREE.Vector3(), mao: new THREE.Vector3() }), [])
 
   useFrame((_, dtBruto) => {
-    const dt = Math.min(dtBruto, 0.05), s = est.current, j = s.j
+    // o relógio da luta (game/tempo.ts): na pausa do impacto o agente também quase para; na câmera lenta, não
+    passoTempo(Math.min(dtBruto, 0.05), !rede)
+    const dt = Math.min(dtBruto, 0.05) * escalaAgente(), s = est.current, j = s.j
+    s.perfeitaRecarga -= dt
     // olhar
     const [dx, dy] = acoes.olhar(), sens = CAMERA.sens * sensibilidade
     s.camYaw -= dx * sens
@@ -311,7 +341,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     // a queda (K, para testar): caído, nada responde; a tela escurece e ele volta em pé no começo (o checkpoint, por enquanto)
     // um golpe (J): de uma direção sorteada; zerou a vida, cai. F: um kit
     passoVida(vida, dt)
-    if (s.golpe && j.caido < 0 && tomarDano(vida, 25)) { tranco(agente, Math.random() * Math.PI * 2); if (vida.atual <= 0) s.cair = true }
+    if (s.golpe && j.caido < 0 && tomarDano(vida, 25)) { tranco(agente, Math.random() * Math.PI * 2); pausar(LUTA.pausa.golpe); if (vida.atual <= 0) s.cair = true }
     s.golpe = false
     if (acoes.kit() && j.caido < 0 && usarKit(vida)) somDoKit()
     if (s.cair && j.caido < 0) { j.caido = 0; if (j.preso) { j.preso = false; agente.root.visible = sombra.visible = true } } // cai onde está (até dentro do Devora)
@@ -357,9 +387,13 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         if (s.levanta >= LEVANTAR.tempo) { rede.con.enviar({ t: 'levanta' }); s.levanta = 0 }
       } else { s.levanta = 0; s.dicaDois = `Segure E · levantar ${rede.outro.nome}` }
     } else s.levanta = 0
-    const quer = !caido && !j.preso && (acoes.mirar() || acoes.atirar()) && !!agente.arma
+    // a Proteluz (o Alt segurado): a guarda (não na cambalhota; caída sem fôlego, só volta depois de um tempo)
+    s.quebrada -= dt
+    const defende = acoes.defender() && !caido && !j.preso && j.esquiva < 0 && s.quebrada <= 0
+    s.guarda = defende ? (s.guarda < 0 ? 0 : s.guarda + dt) : -1
+    const quer = !caido && !j.preso && !defende && (acoes.mirar() || acoes.atirar()) && !!agente.arma
     const clicou = acoes.clicou(), recarrega = acoes.recarregar()
-    j.mira = quer
+    j.mira = quer || defende // defendendo, anda devagar e vira para onde a câmera olha, como mirando
     passoJogador(j, acoes, s.camYaw, mundo, dt)
     const primeira = getSettings().vista === 'primeira'
     if (primeira && j.esquiva < 0 && !caido) j.yaw = s.camYaw // em primeira pessoa o corpo olha para onde a câmera olha
@@ -394,18 +428,18 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     const mover: [number, number] = [(j.vx * Math.cos(j.yaw) - j.vz * Math.sin(j.yaw)) * vl, (j.vx * Math.sin(j.yaw) + j.vz * Math.cos(j.yaw)) * vl]
     // a munição: R recarrega a escopeta, atirar vazia também; um clique novo com bala corta a recarga (segurando o
     // gatilho, ela continua); esquivar e cair cortam
-    const atira = acoes.atirar() && j.esquiva < 0 && !caido && !j.preso
+    const atira = acoes.atirar() && j.esquiva < 0 && !caido && !j.preso && !defende
     if (agente.arma === 'escopeta' && !caido && (recarrega || (atira && municao.balas === 0))) recarregar(municao)
     else if (agente.arma === 'escopeta' && atira && clicou && municao.balas > 0) cortarRecarga(municao)
     passoMunicao(municao, agente.arma, j.esquiva < 0 && !caido, dt)
-    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina() }
+    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende }
     animarAgente(agente, ea, dt)
     // o teste online: a minha pose para o outro, 20 vezes por segundo
     if (rede && (s.envio += dt) >= 1 / RITMO.pose) {
       s.envio = Math.min(s.envio - 1 / RITMO.pose, 1 / RITMO.pose) // guarda o resto (a 60 quadros, 20 por segundo certinhos)
       rede.con.enviar({ t: 'pose', p: [r2(j.x), r2(j.y), r2(j.z)], yaw: r2(j.yaw), vel: r2(j.velocidade), cor: r2(j.corrida), esq: r2(ea.esquiva), mov: [r2(mover[0]), r2(mover[1])],
         mira: quer ? 1 : 0, alvo: v3(v.alvo), queda: caido ? r2(j.caido) : -1, fer: ea.ferido ? 1 : 0, arma: agente.arma,
-        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null })
+        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null, def: defende ? 1 : 0 })
     }
     if (agente.arma === 'besta' && atira && clicou && !temTiro(municao, 'besta')) { s.msg = 'Sem munição espectral.'; s.msgT = 1.8 }
     if (gatilho(agente, atira && temTiro(municao, agente.arma), dt)) {
@@ -414,9 +448,13 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       const clarao = grupoDaArma(agente)?.userData.clarao as THREE.Object3D | undefined
       if (clarao && agente.arma) { agente.root.updateMatrixWorld(true); atirar(balas, agente.arma, clarao.getWorldPosition(v.de), v.alvo); rede?.con.enviar({ t: 'tiro', arma: agente.arma, de: v3(v.de), para: v3(v.alvo) }) }
     }
-    passoBalas(balas, dt, mundo, naFase.alvos, impactos, (p, arma, alvo) => {
+    passoBalas(balas, dt, mundo, naFase.alvos, impactos, (p, arma, alvo, decidiu) => {
       somDaBala(p, arma, alvo, quadro.current)
-      if (alvo) soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y) // cada acerto num inimigo solta uma orbe de energia
+      if (!alvo) return
+      soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y) // cada acerto num inimigo solta uma orbe de energia
+      // a mira marca o acerto (mais forte se estourou ou deixou fraco); o tiro forte pesa (a pausa no impacto)
+      hud.acerto++; if (decidiu) hud.decisivo = hud.acerto
+      if (decidiu) pausar(LUTA.pausa.decisivo); else if (arma === 'escopeta') pausar(LUTA.pausa.escopeta)
     })
     // as orbes: perto dele, voam até o peito e viram munição espectral (caído, não pega)
     const absorveu = passoOrbes(orbes, dt, caido ? null : v.de.set(j.x, j.y + 1.1, j.z))
@@ -437,9 +475,9 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     hud.espectral = municao.espectral; hud.carga = 1 - Math.min(1, agente.anim.arma.cd / TIRO.besta.cadencia)
     // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
     const V = s.viu
-    if (quer || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma) s.hudT = HUD_FICA
+    if (quer || defende || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || agente.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
     else s.hudT -= dt
-    V.vida = vida.atual; V.kits = vida.kits; V.arma = agente.arma
+    V.vida = vida.atual; V.kits = vida.kits; V.arma = agente.arma; V.perfeita = hud.perfeita; V.parry = hud.parry
     hud.calmo = s.hudT <= 0
     hudRef.current(hud)
 

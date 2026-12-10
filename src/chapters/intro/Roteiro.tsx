@@ -15,6 +15,7 @@
 // O ambiente do submundo toca o tempo todo. Os números em numeros.ts.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { escalaInimigos } from '../../game/tempo'
 import * as THREE from 'three'
 import { musica } from '../../audio/musica'
 import type { AgenteNaFase } from '../../game/Testar'
@@ -295,7 +296,7 @@ export function Roteiro({ chunks, jogo, aoTexto }: { chunks: Record<string, Chun
   useFrame((_, dtBruto) => {
     const J = jogo.current
     if (!J) return
-    const dt = Math.min(dtBruto, 0.05), S = R.current, ag = J.agente.root.position
+    const dt = Math.min(dtBruto, 0.05) * escalaInimigos(), S = R.current, ag = J.agente.root.position // (game/tempo.ts)
     // na primeira vez: os tornados entram no mundo; o alvo dos demônios é o agente; caindo, a onda recomeça
     if (!alvo.current) {
       alvo.current = { p: ag, pode: J.pode, ferir: J.ferir, engolir: J.engolir, cuspir: J.cuspir, lentidao: J.lentidao }

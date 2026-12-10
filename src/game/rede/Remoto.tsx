@@ -15,6 +15,7 @@ import type { Jogador } from '../entidades/foco'
 import { animarAgente, type EstadoAnim } from '../player/animacao'
 import { pegarArma } from '../player/arma'
 import { montarAgente, type ModeloAgente } from '../player/modelo'
+import { montarProteluz, soltarOnda } from '../player/proteluz'
 import { ouvirAgente } from '../player/sons'
 import type { AgenteNaFase } from '../Testar'
 import { atirar, novasBalas, passoBalas } from '../weapons/bala'
@@ -32,7 +33,7 @@ const angulo = (de: number, para: number, k: number, dt: number) => de + Math.at
 
 export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo: ModeloAgente; nome: string; fase: AgenteNaFase; assa: Assador }) {
   const scene = useThree((s) => s.scene)
-  const a = useMemo(() => { const x = montarAgente(modelo); pegarArma(x, 'pistola'); return x }, [modelo])
+  const a = useMemo(() => { const x = montarAgente(modelo); pegarArma(x, 'pistola'); montarProteluz(x); return x }, [modelo])
   const sombra = useMemo(() => novaSombraDeChao(), []), luz = useMemo(() => novaLuzVertice(), [])
   const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), [])
   const est = useRef({ pose: null as Pose | null, yaw: 0, quadro: 0, tiro: false })
@@ -61,8 +62,9 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
       atirar(balas, m.arma, v.de.set(...m.de), v.para.set(...m.para))
       est.current.tiro = true // o coice, o clarão e o som saem no próximo quadro
     })
+    const paraOnda = con.ouvir('onda', () => soltarOnda(a)) // o parry perfeito dele: a onda sai dele aqui também
     return () => {
-      paraPose(); paraTiro()
+      paraPose(); paraTiro(); paraOnda()
       scene.remove(a.root, sombra, balas.grupo, impactos.grupo)
       const i = fase.jogadores.indexOf(jogador); if (i >= 0) fase.jogadores.splice(i, 1)
     }
@@ -86,7 +88,7 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
     v.alvo.set(...P.alvo)
     const ea: EstadoAnim = {
       velocidade: P.vel, corrida: P.cor, esquiva: P.esq, mover: P.mov, mira: { quer: !!P.mira, alvo: v.alvo },
-      queda: P.queda >= 0 ? P.queda : undefined, ferido: !!P.fer, lamparina: !!P.lamp,
+      queda: P.queda >= 0 ? P.queda : undefined, ferido: !!P.fer, lamparina: !!P.lamp, guarda: !!P.def,
       alcanca: P.alc ? { ponto: v.mao.set(P.alc[0], P.alc[1], P.alc[2]), t: P.alc[3] } : undefined,
     }
     animarAgente(a, ea, dt)

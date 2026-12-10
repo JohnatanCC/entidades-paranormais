@@ -26,10 +26,12 @@
 // teletransporte, a captura); lá, EspectraisCopia.tsx monta as cópias. O tiro do convidado chega como pedido (acertoE).
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { escalaInimigos } from '../tempo'
 import * as THREE from 'three'
 import { CAIXA, KIND_ENTIDADE, caixaDe, type Caixa } from '../../maps/entidades'
 import type { Chunk } from '../../maps/types'
-import { enfurecer, soltarGolpe } from '../../render/golpe'
+import { avisar, enfurecer, piscar, soltarGolpe } from '../../render/golpe'
+import { PROTELUZ } from '../player/numeros'
 import { novaAura, pulsarAuras } from '../enemies/aura'
 import { animarAsaSombria, estourarAsa, ferir as ferirAsa } from '../enemies/asa-sombria/animacao'
 import { pensarAsa, type Mira } from '../enemies/asa-sombria/ia'
@@ -89,7 +91,10 @@ type Espectral = ({ tipo: 'sombra'; a: Assombrado } | { tipo: 'asa'; a: AsaSombr
   escondido: number; olhar: number; visto: boolean // há quanto tempo não o vê (s), quando confere de novo (s) e se viu na última vez
   ponto: THREE.Vector3 | null; pausa: number // a patrulha: para onde vai e quanto ainda espera parado
   morto: number // −1 vivo; s desde que estourou
-}
+} & NaOnda
+/** A onda de luz da Proteluz (o parry perfeito do agente): o empurrão (m/s, freia sozinho) e quanto ainda fica atordoado
+ *  (s): parado no lugar, sem pensar nem atacar. */
+interface NaOnda { empurra: THREE.Vector3; tonto: number }
 /** Uma caixa no jogo: onde, os números, as cargas voltando (s que faltam de cada), quantos já invocou, quantos vivos e
  *  quanto falta para poder invocar o próximo. O Devora tem uma também (o ninho: o centro da patrulha das crias dele e
  *  quantas estão vivas), que nunca invoca. */
@@ -101,6 +106,8 @@ export interface ControleEspectrais {
   invocar: (tipo: 'sombra' | 'asa' | 'devora' | 'manto' | 'terror', p: THREE.Vector3, forte?: boolean) => void
   restam: () => number
   limpar: () => void
+  /** O parry perfeito da Proteluz em p (o golpe veio de `de`): a onda empurra quem está perto e atordoa quem bateu. */
+  onda: (p: THREE.Vector3, de: THREE.Vector3) => void
 }
 /** Um fantasma no jogo (o Devora espectros ou o Manto espectral): o lugar dele (casa, para onde olha, o chão do andar),
  *  a vida, quanto ainda fica fraco (s; 0 = não está), o estado, o foco (como o dos espectrais), o ninho das crias (só o
@@ -114,7 +121,7 @@ type FantasmaVivo = ({ tipo: 'devora'; d: DevoraEspectros } | { tipo: 'manto'; d
   /** a captura: em andamento (a força), absorvendo (s desde que começou a sumir, −1 não; de onde saiu e para onde vai:
    *  a lamparina de quem capturou), capturado (saiu do jogo) e o sinal em cima dele (o ícone, a barra) */
   captura: Captura | null; absorve: number; de: THREE.Vector3; lampada: THREE.Vector3 | null; capturado: boolean; sinal: Sinal
-}
+} & NaOnda
 /** Os números de cada fantasma: a vida cheia, quanto volta se romper a captura, o mínimo do agente e quanto fica fraco. */
 const numerosDe = (F: FantasmaVivo) => (F.tipo === 'devora' ? { ...LUTA_DEVORA, fraco: FRACO.dura } : F.tipo === 'manto' ? { ...LUTA_MANTO, fraco: FRACO_MANTO.dura } : { ...LUTA_TERROR, fraco: FRACO_TERROR.dura })
 const nomeDe = (F: FantasmaVivo) => (F.tipo === 'devora' ? 'Devora' : F.tipo === 'manto' ? 'Manto' : 'Asa do terror')
@@ -192,7 +199,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
       captura: null, absorve: -1, de: new THREE.Vector3(), lampada: null, capturado: false, sinal: novoSinal(),
       ninho: { p: casa, c: { ...CAIXA, maximo: 0 }, recarga: [], usadas: 0, vivos: 0, nasce: 0, horda },
       alvos: tipo === 'devora' ? [caixaDeTiro(CAIXA_TIRO.boca), caixaDeTiro(CAIXA_TIRO.corpo), caixaDeTiro(CAIXA_TIRO.cauda)] : tipo === 'manto' ? [caixaDeTiro(CAIXA_TIRO.manto), caixaDeTiro(CAIXA_TIRO.capuz)] : [caixaDeTiro(CAIXA_TIRO.terror), caixaDeTiro(CAIXA_TIRO.capuz)],
-      alvo, id: ++ids.current, porAlvo: new Map(), ultimo: '',
+      alvo, id: ++ids.current, porAlvo: new Map(), ultimo: '', empurra: new THREE.Vector3(), tonto: 0,
     }
     D.alvo = alvoDoFantasma(D, alvo)
     for (const a of D.alvos) a.acerta = (dano, _p, dir) => tiroNoFantasma(D, dano, dir)
@@ -245,6 +252,27 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
         fantasmas.current = []; limparEfeitos(ET)
         ev(0, 'limpar')
       },
+      onda: (p, de) => {
+        const O = PROTELUZ.onda
+        // quem bateu: o mais perto de onde o golpe veio (o projétil que vem de longe não atordoa ninguém)
+        let quem: NaOnda | null = null, perto = O.quem
+        const todos: [NaOnda, THREE.Object3D][] = [...vivos.current.filter((v) => v.morto < 0).map((v): [NaOnda, THREE.Object3D] => [v, v.a.root]),
+          ...fantasmas.current.filter((D) => !D.capturado && D.absorve < 0).map((D): [NaOnda, THREE.Object3D] => [D, D.d.root])]
+        for (const [x, r] of todos) {
+          const k = Math.hypot(r.position.x - de.x, r.position.z - de.z); if (k < perto) { perto = k; quem = x }
+          // empurra para longe do agente, mais forte perto dele
+          const dx = r.position.x - p.x, dz = r.position.z - p.z, d = Math.hypot(dx, dz)
+          if (d > O.raio) continue
+          const f = O.forca * (1 - 0.5 * d / O.raio)
+          x.empurra.set(d > 0.01 ? (dx / d) * f : 0, 0, d > 0.01 ? (dz / d) * f : f)
+          piscar(r)
+        }
+        if (!quem) return
+        quem.tonto = O.atordoa // atordoado: o golpe que vinha é cortado, e ele fica parado
+        const v = vivos.current.find((x) => x === quem), D = fantasmas.current.find((x) => x === quem)
+        if (v) { v.a.anim.golpe = null; avisar(v.a.root, 0); if (bando.atacando === v.a) bando.atacando = null }
+        if (D) { parar(D); acalmar(D); avisar(D.d.root, 0); D.estado = 'caca' }
+      },
     }
     fase.espectrais = C
     return () => { if (fase.espectrais === C) fase.espectrais = null }
@@ -275,7 +303,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
   }
   /** O que todo espectral novo tem: aprimorado (forte) ou não, e o agente para ele (o dano dele aumentado se forte). */
   const novo = (dono: CaixaViva, forte: boolean) => ({
-    dono, estado: 'caca' as const, longe: 0, escondido: 0, olhar: 0, visto: true, ponto: null, pausa: 0, morto: -1, forte,
+    dono, estado: 'caca' as const, longe: 0, escondido: 0, olhar: 0, visto: true, ponto: null, pausa: 0, morto: -1, forte, empurra: new THREE.Vector3(), tonto: 0,
     contra: forte ? forteDe(alvo) : alvo, id: ++ids.current, quem: alvo, troca: 0, ultimo: '',
   })
   /** Nasce aprimorado? (a caixa pode mandar sempre ou nunca; senão, a chance) */
@@ -315,35 +343,39 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
     }
   }
 
-  /** Uma bala acertou um espectral: o tranco do lado do tiro, e ele volta a caçar; zerou, estoura e a carga começa a voltar. */
-  function tiro(v: Espectral, dano: number, dir: THREE.Vector3) {
-    if (v.morto >= 0) return
+  /** Uma bala acertou um espectral: o tranco do lado do tiro, e ele volta a caçar; zerou, estoura e a carga começa a voltar.
+   *  Devolve se estourou (a mira marca diferente). */
+  function tiro(v: Espectral, dano: number, dir: THREE.Vector3): boolean {
+    if (v.morto >= 0) return false
     const de = deOnde(v.a.root, dir)
     if (v.tipo === 'sombra') ferirSombra(v.a, de); else ferirAsa(v.a, de)
     ev(v.id, 'ferir', { n: de })
     v.estado = 'caca'; v.longe = 0; v.ponto = null
-    if ((v.vida -= dano) > 0) return
+    if ((v.vida -= dano) > 0) return false
     if (v.tipo === 'sombra') estourarAssombrado(v.a, E, v.dono.p.y); else estourarAsa(v.a, E, v.dono.p.y)
     ev(v.id, 'estoura')
     if (bando.atacando === v.a) bando.atacando = null
     v.morto = 0
     const i = fase.alvos.indexOf(v.alvo); if (i >= 0) fase.alvos.splice(i, 1)
     v.dono.vivos--; v.dono.recarga.push(v.dono.c.recarga)
+    return true
   }
 
-  /** Uma bala acertou um fantasma: o tranco, e ele acorda; zerou, fica fraco (o maior não estoura: é capturado). */
-  function tiroNoFantasma(D: FantasmaVivo, dano: number, dir: THREE.Vector3) {
-    if (D.capturado || D.absorve >= 0) return
+  /** Uma bala acertou um fantasma: o tranco, e ele acorda; zerou, fica fraco (o maior não estoura: é capturado). Devolve
+   *  se o tiro decidiu (deixou fraco, ou a captura absorveu). */
+  function tiroNoFantasma(D: FantasmaVivo, dano: number, dir: THREE.Vector3): boolean {
+    if (D.capturado || D.absorve >= 0) return false
     if (D.fraco > 0) { // fraco, o tiro só vale na captura: baixa a força dele; em 20%, ele é absorvido
-      if (!D.captura) return
+      if (!D.captura) return false
       ferirFantasma(D, deOnde(D.d.root, dir)); ev(D.id, 'ferir', { n: deOnde(D.d.root, dir) })
-      if (tiroNaCaptura(D.captura, dano)) absorver(D)
-      return
+      if (!tiroNaCaptura(D.captura, dano)) return false
+      absorver(D); return true
     }
     ferirFantasma(D, deOnde(D.d.root, dir)); ev(D.id, 'ferir', { n: deOnde(D.d.root, dir) })
     if (D.estado !== 'caca') { D.estado = 'caca'; D.longe = 0; D.escondido = 0 }
-    if ((D.vida -= dano) > 0) return
+    if ((D.vida -= dano) > 0) return false
     D.vida = 0; D.fraco = numerosDe(D).fraco; parar(D); acalmar(D)
+    return true
   }
 
   /** A força chegou nos 20%: ele começa a sumir na lamparina e sai da lista do tiro. */
@@ -523,8 +555,22 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
     a.corpo.getWorldPosition(D.alvos[1].c).y += 0.25
   }
 
+  /** A onda da Proteluz num quadro: o empurrão anda (freando, sem atravessar parede) e as caixas do tiro vão junto;
+   *  devolve se ainda está atordoado (quem chama não pensa nem anima). */
+  function naOnda(x: NaOnda, r: THREE.Object3D, chao: number, raio: number, dt: number, caixas: Alvejavel[] = []): boolean {
+    if (x.empurra.lengthSq() > 0.01) {
+      _v.copy(r.position)
+      r.position.addScaledVector(x.empurra, dt); empurrar(fase.mundo, r.position, chao, raio)
+      x.empurra.multiplyScalar(Math.exp(-PROTELUZ.onda.freia * dt))
+      _v.subVectors(r.position, _v); for (const c of caixas) c.c.add(_v)
+    }
+    if (x.tonto <= 0) return false
+    x.tonto -= dt
+    return true
+  }
+
   useFrame((_, dtBruto) => {
-    const dt = Math.min(dtBruto, 0.05), ag = alvo.p
+    const dt = Math.min(dtBruto, 0.05) * escalaInimigos(), ag = alvo.p // a pausa no impacto e a câmera lenta (game/tempo.ts)
     camera.getWorldPosition(mira.de); camera.getWorldDirection(mira.dir); mira.ativa = fase.agente.anim.arma.mira > 0.5
     pulsarAuras(performance.now() / 1000)
     // ---------- as caixas: a recarga e invocar quem cabe ----------
@@ -537,7 +583,10 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
       if (Math.hypot(ag.x - cx.p.x, ag.z - cx.p.z) < cx.c.raio && enxerga(cx.p.x, cx.p.y, cx.p.z)) { invocar(cx); cx.nasce = ESPECTRAIS.nasce }
     }
     // ---------- os fantasmas: o Devora espectros e o Manto espectral ----------
-    for (const D of fantasmas.current) { if (D.tipo === 'devora') passoDevora(D, dt); else if (D.tipo === 'manto') passoManto(D, dt); else passoTerror(D, dt) }
+    for (const D of fantasmas.current) {
+      if (naOnda(D, D.d.root, D.casa.y, 0.6, dt, D.alvos)) continue // atordoado pela Proteluz: parado no lugar
+      if (D.tipo === 'devora') passoDevora(D, dt); else if (D.tipo === 'manto') passoManto(D, dt); else passoTerror(D, dt)
+    }
     // as bombas do Asa do terror: voam, grudam, piscam e explodem; a explosão fere o agente no raio dela
     passoEfeitos(ET, dt, alvo.p.y)
     for (const p of ET.explodiu) for (const j of fase.jogadores) if (j.pode() && Math.hypot(p.x - j.p.x, p.z - j.p.z) < BOMBA.raio && Math.abs(p.y - (j.p.y + 0.9)) < BOMBA.raio + 0.9) j.ferir(BOMBA.dano, p)
@@ -548,6 +597,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
       if (v.morto >= 0) { v.morto += dt; continue }
       const dtv = v.forte ? dt * APRIMORADO.ritmo : dt // o aprimorado vive mais depressa: anda, voa e ataca 25% mais rápido
       const r = v.a.root
+      if (naOnda(v, r, v.dono.p.y, LUTA_SOMBRA.raio, dt)) { v.a.corpo.getWorldPosition(v.alvo.c); continue } // atordoado pela Proteluz
       if (v.dono.horda && rede && (v.troca -= dt) <= 0) { v.troca = DOIS.troca; v.quem = maisPerto(r.position); v.contra = v.forte ? forteDe(v.quem) : v.quem } // a dois: o mais perto
       const dist = Math.hypot(v.quem.p.x - r.position.x, v.quem.p.z - r.position.z)
       // vê o agente? (confere de tempos em tempos: são vários)
@@ -602,6 +652,12 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
     for (const D of fantasmas.current) if (!D.capturado) { const r = D.d.root; l.push([D.id, CODIGO[D.tipo], ...v3(r.position), Math.round(r.rotation.y * 100) / 100, Math.round(r.scale.x * 100), D.fraco > 0 ? 1 : 0, D.captura ? Math.round(D.captura.forca) : -1, 0]) }
     con.enviar({ t: 'esp', l })
   })
+  // a dois: o parry perfeito do convidado (a onda empurra aqui, onde os espectrais moram)
+  useEffect(() => {
+    if (!con) return
+    const p = new THREE.Vector3(), de = new THREE.Vector3()
+    return con.ouvir('onda', (m) => fase.espectrais?.onda(p.set(...m.p), de.set(...m.q)))
+  }, [con, fase])
   // a dois: o tiro do convidado chega como pedido; o host aplica como se fosse dele
   useEffect(() => {
     if (!con) return

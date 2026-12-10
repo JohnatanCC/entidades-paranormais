@@ -13,6 +13,31 @@ export const AGENTE = {
   kit: 60, // quanto o kit médico (F) cura
 }
 
+// A sensação da luta (10/dez; game/tempo.ts): a pausa no impacto (s em que tudo quase para) e a esquiva perfeita: o golpe
+// que pega a cambalhota até `janela` s depois de começar (esquivou no último instante) deixa os inimigos lentos (`lento` da
+// velocidade, só jogando sozinho) por `dura` s, e as balas valem `dano` vezes; `recarga` s até a próxima
+export const LUTA = {
+  pausa: { escopeta: 0.045, decisivo: 0.08, golpe: 0.07, quase: 0.04 }, // quase = a velocidade durante a pausa (0 trava as contas)
+  perfeita: { janela: 0.2, dura: 0.7, lento: 0.3, dano: 1.5, recarga: 1.5 },
+}
+
+// A Proteluz (10/dez; player/proteluz.ts, modelos/armas/proteluz.bbmodel): o bracelete dourado em cada punho. Segurando
+// o Alt, o agente defende: o golpe de até `frente` rad da frente perde `reduz` do dano e gasta `custo` de fôlego (sem
+// fôlego, a guarda cai e não volta por `quebra` s). Apertou no último instante (o golpe chegou até `janela` s depois de
+// erguer a guarda): o parry perfeito absorve o golpe e solta a onda de luz, que empurra quem está no `raio` e deixa
+// atordoado (`atordoa` s) quem bateu (o inimigo a até `quem` m de onde o golpe veio). Defendendo, anda devagar e vira
+// para onde a câmera olha, como mirando (não atira)
+export const PROTELUZ = {
+  punho: 0.095, // m: do pulso subindo o antebraço até o meio do bracelete
+  giro: 0, // rad: o giro do bracelete em volta do braço (a gema para fora)
+  janela: 0.25, reduz: 0.5, custo: 1.5, quebra: 1.2, frente: 1.75,
+  onda: { raio: 4.5, forca: 7, freia: 5, dura: 0.45, atordoa: 2.5, quem: 2.5 }, // m, m/s, por s, s, s, m
+  // a pose: a mão esquerda erguida na frente do rosto, o antebraço atravessado (pega = o pulso, no espaço do peito; polo
+  // = para onde o cotovelo aponta); sobe e desce = quão rápido (por s)
+  guarda: { pega: [-0.03, 0.47, 0.34] as [number, number, number], polo: [1, -0.3, 0.45] as [number, number, number], sobe: 18, desce: 9 },
+  gema: { parada: 0.35, guarda: 0.8, onda: 2.2 }, // o brilho da gema: guardada, na guarda e no instante da onda
+}
+
 // Os kits médicos (docs/jogo.md): o HUD mostra no selo ao lado da vida
 export const KITS = {
   inicio: 3, // com quantos começa (e o mínimo ao voltar depois de cair)

@@ -12,6 +12,23 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
   **V** troca, e a escolha fica salva nas configurações. Em primeira pessoa o corpo vira com a câmera, e na cambalhota,
   caído ou engolido a câmera sai sozinha para o ombro e volta quando acaba. A dois, cada um escolhe a sua; o outro
   sempre vê o corpo inteiro. Os números: `CAMERA` e `PRIMEIRA` em `src/game/player/numeros.ts`.
+- **A sensação da luta (10/dez; `src/game/tempo.ts`, os números em `LUTA`, `src/game/player/numeros.ts`):**
+  - **a pausa no impacto:** tudo quase para por um instante no tiro da escopeta que acerta, no tiro que estoura um
+    inimigo ou deixa o fantasma fraco, e no golpe que pega o agente;
+  - **o marcador de acerto:** um X que abre no meio da tela quando a bala pega; maior e âmbar quando o tiro decidiu;
+  - **a esquiva perfeita:** o golpe que pega a cambalhota nos primeiros 0,2 s (esquivou no último instante) deixa os
+    inimigos a 30% da velocidade por 0,7 s e as balas valem 1,5 vez; a tela mostra "esquiva perfeita" e as bordas
+    esfriam. Uma a cada 1,5 s. A dois, a câmera lenta não vale (o host manda nos inimigos dos dois): fica o dano a mais.
+- **A Proteluz (10/dez; `src/game/player/proteluz.ts`, o modelo em `modelos/armas/proteluz.bbmodel`, os números em
+  `PROTELUZ`):** o bracelete dourado em cada punho, ferramenta padrão do agente (um objeto à parte do modelo dele).
+  Segurando o **Alt** ele defende: a mão esquerda sobe na frente do rosto, anda devagar virado para onde olha e não atira.
+  - **o bloqueio:** o golpe que vem da frente perde metade do dano e gasta fôlego; sem fôlego, a guarda cai e só volta
+    depois de 1,2 s. O golpe pelas costas pega inteiro;
+  - **o parry perfeito:** o golpe que chega até 0,25 s depois de erguer a guarda é absorvido: a pausa no impacto, a onda
+    de luz dourada, "parry perfeito" na tela. A onda empurra os espectrais a até 4,5 m e deixa atordoado (2,5 s, parado,
+    o golpe cortado) quem bateu; o projétil que vem de longe não atordoa ninguém;
+  - a dois, a onda vale nos dois (quem manda nos espectrais é o host) e o outro vê a guarda e a onda;
+  - **depois:** os golpes que não dá para defender (com o aviso vermelho) e a Mãe e o Mestre reagindo à onda.
 - **O HUD some explorando (10/dez):** depois de 4 s sem nada acontecer ele some devagar; volta ao mirar, atirar,
   recarregar, levar golpe, curar, trocar de arma ou cair, e fica na tela com o agente machucado.
 - **A demo é o capítulo 1 inteiro**, jogável do começo ao chefe. A história ainda vai crescer.

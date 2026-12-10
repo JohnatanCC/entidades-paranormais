@@ -22,6 +22,7 @@
 // Enquanto alguém caça, toca a música da perseguição (a da Mãe na frente da das Gralhas); quando para, a de antes volta.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { escalaInimigos } from '../tempo'
 import * as THREE from 'three'
 import { faixaAtual, musica, type Faixa } from '../../audio/musica'
 import { KIND_ENTIDADE } from '../../maps/entidades'
@@ -480,7 +481,7 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
   }, [rede, maes, mestres, gralhas, fase, E, estouro])
 
   useFrame((_, dtBruto) => {
-    const dt = Math.min(dtBruto, 0.05)
+    const dt = Math.min(dtBruto, 0.05) * escalaInimigos() // a pausa no impacto e a câmera lenta da esquiva perfeita (game/tempo.ts)
     const { cacando, maeCacando } = rede?.papel === 'convidado' ? copiar(dt) : pensar(dt)
     passoEfeitosGralha(E, dt)
     passoEstouro(estouro, dt)

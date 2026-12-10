@@ -73,6 +73,31 @@ export const kit: Tocar = (s, t, d) => {
   fala(s, t + 0.4, d, 0.4, 120, 95, 'a', 0.06)
   return 1
 }
+/** A Proteluz (10/dez): o parry perfeito é o metal que canta (um sino claro subindo) e o sopro da onda abrindo; o
+ *  bloqueio comum, o baque no metal; a guarda que cai, o metal raspando e o esforço. */
+const parry: Tocar = (s, t, d) => {
+  const w = comEco(s, d, 0.6)
+  pancada(s, t, 140, 0.35, d)
+  ;[880, 1320, 1760].forEach((f, i) => tom(s, { t: t + i * 0.025, f, f2: f * 1.06, dur: 0.02, a: 0.002, r: 0.9 - i * 0.2, gain: 0.07 - i * 0.015, dest: w }))
+  ruido(s, { t, dur: 0.4, a: 0.01, r: 0.2, f: 600, f2: 3200, q: 0.7, gain: 0.12, dest: d }) // a onda abrindo
+  return 1.2
+}
+const bloqueio: Tocar = (s, t, d) => {
+  pancada(s, t, 110, 0.4, d)
+  tom(s, { t, f: 520, f2: 480, dur: 0.02, a: 0.002, r: 0.25, gain: 0.05, tipo: 'triangle', dest: d })
+  ruido(s, { t, dur: 0.06, a: 0.002, r: 0.06, f: 2200, q: 1.5, gain: 0.08, dest: d })
+  return 0.4
+}
+const quebrou: Tocar = (s, t, d) => {
+  ruido(s, { t, dur: 0.25, a: 0.005, r: 0.1, f: 3000, f2: 900, q: 2, gain: 0.1, dest: d })
+  pancada(s, t, 80, 0.4, d)
+  fala(s, t + 0.04, d, 0.2, 160, 110, 'e', 0.11)
+  return 0.5
+}
+export function somDaProteluz(o: 'perfeito' | 'bloqueio' | 'quebrou') {
+  const s = som(); if (!s) return
+  ;({ perfeito: parry, bloqueio, quebrou })[o](s, s.ctx.currentTime + 0.005, s.saida)
+}
 /** Usou um kit: o som (o kit não tem animação). */
 export function somDoKit() { const s = som(); if (s) kit(s, s.ctx.currentTime + 0.01, s.saida) }
 

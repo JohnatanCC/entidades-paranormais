@@ -55,6 +55,25 @@
 .hud-nome small { display: block; margin-top: 4px; font-weight: 400; font-size: .72em; letter-spacing: .14em; color: #9a8f80; }
 .hud-nome small.quente { color: #ff8a7a; }
 
+/* o marcador de acerto: quatro traços em X no meio da tela, que abrem e somem; forte (estourou, ficou fraco) é maior e âmbar */
+.hud-acerto { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; }
+.hud-acerto i { position: absolute; left: 50%; top: 50%; width: 2px; height: 7px; margin: -3.5px 0 0 -1px; background: #f4efe4; box-shadow: 0 0 2px #000; }
+.hud-acerto i:nth-child(1) { transform: rotate(0deg) translateY(-9px); } .hud-acerto i:nth-child(2) { transform: rotate(90deg) translateY(-9px); }
+.hud-acerto i:nth-child(3) { transform: rotate(180deg) translateY(-9px); } .hud-acerto i:nth-child(4) { transform: rotate(270deg) translateY(-9px); }
+.hud-acerto.forte i { background: var(--amber); height: 10px; }
+.hud-acerto.on { animation: hudAcerto .22s ease-out; } .hud-acerto.on.forte { animation-duration: .4s; }
+@keyframes hudAcerto { from { opacity: 1; width: 18px; height: 18px; } to { opacity: 0; width: 30px; height: 30px; } }
+
+/* a esquiva perfeita: a palavra acende um pouco abaixo do meio e as bordas da tela esfriam por um instante */
+.hud-perfeita { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-family: var(--display); font-size: clamp(18px, 3vmin, 30px); letter-spacing: .3em;
+  text-transform: uppercase; color: #cfe2ff; text-shadow: 0 0 10px rgba(140, 180, 255, .7), 0 1px 2px #000; opacity: 0; white-space: nowrap; }
+.hud-perfeita::before { content: ''; position: fixed; inset: 0; box-shadow: inset 0 0 160px rgba(110, 150, 255, .45); }
+.hud-perfeita.on { animation: hudPerfeita .8s ease-out; }
+/* o parry perfeito da Proteluz: o mesmo aviso, dourado */
+.hud-parry { color: #ffe39a; text-shadow: 0 0 10px rgba(255, 200, 90, .75), 0 1px 2px #000; }
+.hud-parry::before { box-shadow: inset 0 0 160px rgba(255, 190, 80, .4); }
+@keyframes hudPerfeita { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
 /* o chefe: o nome e as barras de vida, em cima (abaixo da linha do roteiro) */
 .hud-chefe { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(720px, calc(100% - 32px)); display: grid; gap: 5px; z-index: 5; pointer-events: none;
   text-shadow: 0 1px 2px #000; }
