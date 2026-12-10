@@ -33,7 +33,7 @@ export interface EstadoAnim {
   municao?: Municao // a munição (weapons/municao.ts): a recarga da escopeta e o calor da pistola aparecem no corpo e na arma
   alcanca?: { ponto: THREE.Vector3; t: number } // a mão esquerda vai a um ponto do mundo (a maçaneta da porta); t = s desde o começo do gesto
   lamparina?: boolean // erguida (o C liga e desliga): a mão esquerda ergue a lamparina para a frente (lamparina.ts)
-  guarda?: boolean // defendendo com a Proteluz (o Alt): a mão esquerda na frente do rosto (proteluz.ts); a lamparina desce
+  guarda?: boolean // defendendo com a Proteluz (o X): a mão esquerda na frente do rosto (proteluz.ts); a lamparina desce
 }
 
 const STAND = 0.42 // a altura do quadril dentro do pivô da cambalhota, antes de acertar os pés no chão

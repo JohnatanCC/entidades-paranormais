@@ -190,7 +190,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
           if (j.esquiva <= LUTA.perfeita.janela && s.perfeitaRecarga <= 0) { s.perfeitaRecarga = LUTA.perfeita.recarga; esquivaPerfeita(); hud.perfeita++ }
           return false
         }
-        // a Proteluz (o Alt): só o golpe da frente; no último instante, o parry perfeito; senão, menos dano e o fôlego
+        // a Proteluz (o X): só o golpe da frente; no último instante, o parry perfeito; senão, menos dano e o fôlego
         if (!sempre && s.guarda >= 0) {
           const g = Math.atan2(de.x - j.x, de.z - j.z) - j.yaw
           if (Math.abs(Math.atan2(Math.sin(g), Math.cos(g))) < PROTELUZ.frente) {
@@ -387,7 +387,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         if (s.levanta >= LEVANTAR.tempo) { rede.con.enviar({ t: 'levanta' }); s.levanta = 0 }
       } else { s.levanta = 0; s.dicaDois = `Segure E · levantar ${rede.outro.nome}` }
     } else s.levanta = 0
-    // a Proteluz (o Alt segurado): a guarda (não na cambalhota; caída sem fôlego, só volta depois de um tempo)
+    // a Proteluz (o X segurado): a guarda (não na cambalhota; caída sem fôlego, só volta depois de um tempo)
     s.quebrada -= dt
     const defende = acoes.defender() && !caido && !j.preso && j.esquiva < 0 && s.quebrada <= 0
     s.guarda = defende ? (s.guarda < 0 ? 0 : s.guarda + dt) : -1

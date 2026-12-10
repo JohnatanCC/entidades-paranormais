@@ -1,5 +1,5 @@
 // A Proteluz (10/dez; docs/jogo.md): o bracelete dourado em cada punho do agente, um objeto à parte do modelo
-// (modelos/armas/proteluz.bbmodel), preso no antebraço. Segurando o Alt, a mão esquerda sobe na frente do rosto com o
+// (modelos/armas/proteluz.bbmodel), preso no antebraço. Segurando o X, a mão esquerda sobe na frente do rosto com o
 // antebraço atravessado (a guarda); o parry perfeito solta a onda de luz: um anel no chão e uma bolha que abrem e somem,
 // e a gema acende. Quem decide o golpe, o dano e quem a onda empurra é o Testar; aqui só o corpo e o que se vê.
 // Os números: PROTELUZ, em numeros.ts.
@@ -55,7 +55,7 @@ const PEGA = new THREE.Vector3(...PROTELUZ.guarda.pega), POLO = new THREE.Vector
 const MAO = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)))
 const NA_MAO = new THREE.Vector3(0, -0.05, 0) // o meio da palma
 
-/** O braço esquerdo ergue a guarda (depois da lamparina, por cima dela). quer = segurando o Alt; solto = 1 − o quanto
+/** O braço esquerdo ergue a guarda (depois da lamparina, por cima dela). quer = segurando o X; solto = 1 − o quanto
  *  está na cambalhota. Devolve o quanto está erguida (a mão fecha). */
 export function erguerGuarda(a: Agente, quer: boolean, solto: number, dt: number): number {
   const P = a.proteluz

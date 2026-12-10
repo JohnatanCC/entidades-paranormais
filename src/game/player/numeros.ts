@@ -22,7 +22,7 @@ export const LUTA = {
 }
 
 // A Proteluz (10/dez; player/proteluz.ts, modelos/armas/proteluz.bbmodel): o bracelete dourado em cada punho. Segurando
-// o Alt, o agente defende: o golpe de até `frente` rad da frente perde `reduz` do dano e gasta `custo` de fôlego (sem
+// o X, o agente defende: o golpe de até `frente` rad da frente perde `reduz` do dano e gasta `custo` de fôlego (sem
 // fôlego, a guarda cai e não volta por `quebra` s). Apertou no último instante (o golpe chegou até `janela` s depois de
 // erguer a guarda): o parry perfeito absorve o golpe e solta a onda de luz, que empurra quem está no `raio` e deixa
 // atordoado (`atordoa` s) quem bateu (o inimigo a até `quem` m de onde o golpe veio). Defendendo, anda devagar e vira

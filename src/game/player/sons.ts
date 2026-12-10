@@ -75,12 +75,19 @@ export const kit: Tocar = (s, t, d) => {
 }
 /** A Proteluz (10/dez): o parry perfeito é o metal que canta (um sino claro subindo) e o sopro da onda abrindo; o
  *  bloqueio comum, o baque no metal; a guarda que cai, o metal raspando e o esforço. */
+// o parry perfeito (10/dez, mais forte a pedido): o choque no bracelete (o metal batido e o estalo), o ferro dourado
+// cantando (parciais desafinados que somem devagar), o acorde de luz subindo, o sopro da onda abrindo e o baque grave dela
 const parry: Tocar = (s, t, d) => {
-  const w = comEco(s, d, 0.6)
-  pancada(s, t, 140, 0.35, d)
-  ;[880, 1320, 1760].forEach((f, i) => tom(s, { t: t + i * 0.025, f, f2: f * 1.06, dur: 0.02, a: 0.002, r: 0.9 - i * 0.2, gain: 0.07 - i * 0.015, dest: w }))
-  ruido(s, { t, dur: 0.4, a: 0.01, r: 0.2, f: 600, f2: 3200, q: 0.7, gain: 0.12, dest: d }) // a onda abrindo
-  return 1.2
+  d = ganho(s, d, 1.6)
+  const w = comEco(s, d, 0.8)
+  pancada(s, t, 150, 0.5, d) // o choque
+  ruido(s, { t, dur: 0.03, a: 0.001, r: 0.06, f: 4200, q: 1.2, gain: 0.16, dest: d }) // o estalo do metal
+  for (const [hz, r, g] of [[620, 1.6, 0.06], [1563, 1.2, 0.04], [2817, 0.9, 0.025], [4102, 0.6, 0.012]]) // o ferro cantando
+    tom(s, { t, f: hz * (0.99 + R() * 0.02), dur: 0.01, a: 0.002, r, gain: g, dest: w })
+  ;[880, 1108, 1320, 1760].forEach((f, i) => tom(s, { t: t + 0.04 + i * 0.045, f, f2: f * 1.03, dur: 0.05, a: 0.004, r: 0.9 - i * 0.12, gain: 0.05 - i * 0.008, dest: w })) // a luz subindo
+  ruido(s, { t: t + 0.02, dur: 0.45, a: 0.02, r: 0.25, f: 500, f2: 3500, q: 0.6, gain: 0.14, dest: d }) // a onda abrindo
+  tom(s, { t: t + 0.02, f: 90, f2: 45, dur: 0.25, a: 0.005, r: 0.25, gain: 0.3, lp: 220, dest: d }) // o baque da onda
+  return 1.8
 }
 const bloqueio: Tocar = (s, t, d) => {
   pancada(s, t, 110, 0.4, d)
@@ -138,4 +145,4 @@ export function ouvirAgente(a: Agente, e: EstadoAnim, chao: Chao) {
 }
 
 /** As partes, para as provas medirem (provas.sonsArmas). */
-export const PARTES_AGENTE: Parte[] = [['Andando (pedra)', andar], ['Correndo (pedra)', correr], ['Andando (madeira)', andarMadeira], ['Cambalhota', cambalhota], ['Golpe', golpe], ['Queda', queda], ['Kit', kit]]
+export const PARTES_AGENTE: Parte[] = [['Andando (pedra)', andar], ['Correndo (pedra)', correr], ['Andando (madeira)', andarMadeira], ['Cambalhota', cambalhota], ['Golpe', golpe], ['Queda', queda], ['Kit', kit], ['Proteluz: parry perfeito', parry], ['Proteluz: bloqueio', bloqueio], ['Proteluz: a guarda cai', quebrou]]

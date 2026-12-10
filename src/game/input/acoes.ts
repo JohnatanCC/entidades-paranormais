@@ -1,8 +1,7 @@
 // As ações do jogador. O jogo lê AÇÕES (mover, correr, esquivar, olhar, mirar, atirar), nunca teclas: assim o controle e o toque
 // (celular) entram depois sem mexer no agente. Por enquanto, teclado e mouse:
 //   WASD / setas = mover · Shift = correr · Espaço = esquivar · E = interagir (portas) · Q = trocar de arma · R = recarregar
-//   F = kit médico · C = erguer e baixar a lamparina · Alt segurado = defender com a Proteluz · mouse (com o cursor travado) = olhar
-//   (o Alt e não o Ctrl: segurando o Ctrl, o W fecharia a aba do navegador; os atalhos do Alt o jogo segura)
+//   F = kit médico · C = erguer e baixar a lamparina · X segurado = defender com a Proteluz · mouse (com o cursor travado) = olhar
 //   botão direito = mirar · botão esquerdo = atirar (só com o cursor travado: sem ele, o esquerdo arrasta para olhar)
 export class Acoes {
   private teclas = new Set<string>()
@@ -16,13 +15,12 @@ export class Acoes {
 
   ligar(alvo: HTMLElement) {
     const kd = (e: KeyboardEvent) => {
-      // (com o Alt, o navegador abriria o menu ou iria à barra de endereço: Alt+D, Alt+F)
-      if (e.altKey || ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
       if (!e.repeat) this.apertou.add(e.code)
       if (e.code === 'KeyC' && !e.repeat) this.lampada = !this.lampada // a lamparina troca na hora (não espera a leitura do quadro)
       this.teclas.add(e.code)
     }
-    const ku = (e: KeyboardEvent) => { if (e.key === 'Alt') e.preventDefault(); this.teclas.delete(e.code) } // soltar o Alt focaria o menu do navegador
+    const ku = (e: KeyboardEvent) => this.teclas.delete(e.code)
     const mm = (e: MouseEvent) => {
       if (document.pointerLockElement !== alvo && !(e.buttons & 1)) return
       // o navegador às vezes manda um salto enorme ao travar: ignora
@@ -76,8 +74,8 @@ export class Acoes {
   kit() { const v = this.apertou.has('KeyF'); this.apertou.delete('KeyF'); return v }
   /** A lamparina: cada aperto do C ergue para a frente ou volta para a cintura (26/nov, a pedido: sem precisar segurar). */
   lamparina() { return this.lampada }
-  /** Defender com a Proteluz: o Alt segurado. */
-  defender() { return this.tem('AltLeft', 'AltRight') }
+  /** Defender com a Proteluz: o X segurado. */
+  defender() { return this.tem('KeyX') }
   /** Mirar: o botão direito segurado. */
   mirar() { return (this.botoes & 2) !== 0 }
   /** Atirar: o botão esquerdo segurado, com o cursor travado. */

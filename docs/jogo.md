@@ -21,7 +21,7 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
     esfriam. Uma a cada 1,5 s. A dois, a câmera lenta não vale (o host manda nos inimigos dos dois): fica o dano a mais.
 - **A Proteluz (10/dez; `src/game/player/proteluz.ts`, o modelo em `modelos/armas/proteluz.bbmodel`, os números em
   `PROTELUZ`):** o bracelete dourado em cada punho, ferramenta padrão do agente (um objeto à parte do modelo dele).
-  Segurando o **Alt** ele defende: a mão esquerda sobe na frente do rosto, anda devagar virado para onde olha e não atira.
+  Segurando o **X** ele defende: a mão esquerda sobe na frente do rosto, anda devagar virado para onde olha e não atira.
   - **o bloqueio:** o golpe que vem da frente perde metade do dano e gasta fôlego; sem fôlego, a guarda cai e só volta
     depois de 1,2 s. O golpe pelas costas pega inteiro;
   - **o parry perfeito:** o golpe que chega até 0,25 s depois de erguer a guarda é absorvido: a pausa no impacto, a onda
