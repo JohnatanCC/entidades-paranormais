@@ -322,9 +322,17 @@ Os números ficam em `src/game/weapons/numeros.ts` (MUNICAO) e os tempos da anim
 (RECARGA). No jogo e no Testar, o mostrador da arma no HUD (o anel do calor da pistola, as 4 balas da escopeta em
 pedaços do anel); no Ver modelos, um contador simples na parte de atirar, com os botões "Segurar o gatilho" e "Recarregar".
 
-**A munição da escopeta (12/nov): infinita por enquanto**, para testar. Mais tarde, as balas são **fabricadas** com o que
-se junta dos objetos destruídos e dos demônios mortos, num sistema de fabricação de munição e de aprimoramento (para
-depois: é grande, mexe no HUD, num menu novo e no que cada inimigo solta; desenhar antes de construir).
+**A munição da escopeta: os cartuchos de Demantino (10/dez; era infinita).** Além das 4 balas no cano, a escopeta tem a
+**reserva**: começa com 12 e guarda no máximo 24. A recarga tira da reserva (puxa só as que tem); sem reserva, não
+recarrega ("Sem cartuchos de Demantino.") e a pistola, que nunca acaba, cobre. Caindo, ele volta com pelo menos 12. O
+HUD mostra o cano e a reserva ("4 / 12", como no Resident Evil). A reserva volta com os **itens que caem no chão**
+(`src/game/itens`): a caixinha de cartuchos (+4) e o kit médico (+1, até o máximo de 5), que caem num pulinho, giram e
+acendem (as pontas azuis, a cruz vermelha) para serem vistos no escuro. No chão, pega passando por cima; no alto (em
+cima de uma mesa), com **E**; cheio, não pega (fica lá). Quem solta: a Sombra e a Asa espectral, 12%; os fantasmas
+capturados (o Manto, o Devora espectros, o Asa do terror), sempre; caindo um item, 70% são cartuchos e 30% o kit (os
+números em `itens/numeros.ts`). Depois, as caixas e os vasos que quebram (a etapa seguinte). A dois, o host decide o que
+cai e quem pegar primeiro leva; cada um tem a sua munição. A fabricação de munição saiu dos planos (os itens fazem o
+papel dela).
 
 **Em aberto (decidir na etapa das armas):** a cor do clarão e do tiro de plasma; o vidro da "câmara de sal" no modelo
 da escopeta (o gesto de parado virou "conferir os cartuchos") e os cartuchos de sal do traje, que viram de Demantino.

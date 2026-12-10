@@ -26,6 +26,7 @@
 // teletransporte, a captura); lá, EspectraisCopia.tsx monta as cópias. O tiro do convidado chega como pedido (acertoE).
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { SOLTA } from '../itens/numeros'
 import { escalaInimigos } from '../tempo'
 import * as THREE from 'three'
 import { CAIXA, KIND_ENTIDADE, caixaDe, type Caixa } from '../../maps/entidades'
@@ -353,6 +354,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
     v.estado = 'caca'; v.longe = 0; v.ponto = null
     if ((v.vida -= dano) > 0) return false
     if (v.tipo === 'sombra') estourarAssombrado(v.a, E, v.dono.p.y); else estourarAsa(v.a, E, v.dono.p.y)
+    fase.itens?.sorte(SOLTA.basico, _v.copy(v.a.root.position).setY(Math.max(v.a.root.position.y, v.dono.p.y) + 0.5), v.dono.p.y) // às vezes, os cartuchos ou um kit
     ev(v.id, 'estoura')
     if (bando.atacando === v.a) bando.atacando = null
     v.morto = 0
@@ -392,6 +394,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
     if (D.tipo === 'devora') animarDevoraEspectros(D.d, 0, dt, 1); else if (D.tipo === 'manto') animarMantoEspectral(D.d, 0, dt, 1); else animarAsaTerror(D.d, 0, dt, 1)
     if (k < 1) return
     D.capturado = true; r.visible = false; calar(D.d); soltarGolpe(r)
+    fase.itens?.sorte(SOLTA.fantasma, _v.copy(D.de).setY(Math.max(D.de.y, D.casa.y) + 0.5), D.casa.y) // o fantasma capturado sempre deixa um item onde estava
     ev(D.id, 'some', { v: 'capturado' })
     fase.curar(CAPTURA.cura)
   }

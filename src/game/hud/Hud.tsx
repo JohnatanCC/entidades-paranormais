@@ -22,7 +22,7 @@ export interface EstadoHud {
   arma: NaMao | null; secundaria: NaMao | 'granada' | null // a da mão e a do Q (com a Proteluz na mão, a granada de luz)
   roda: boolean; aponta: number; ponteiro: number | null // a roda de armas: aberta, a fatia apontada (−1 nenhuma) e o ângulo
   calor: number; travada: number // a pistola: 0..1 e s que ainda fica travada
-  balas: number; recarregando: boolean // a escopeta
+  balas: number; reserva: number; recarregando: boolean // a escopeta: no cano, os cartuchos de Demantino fora dele
   espectral: number // a energia espectral (até MUNICAO.espectral.max)
   carga: number // o tiro carregado da Proteluz: 0..1 (a carga cheia, LUZ.maximo); −1 = não está carregando
   mira: boolean // mirando (ou carregando): com a Proteluz na mão, a mira circular que enche com a carga
@@ -34,7 +34,7 @@ export interface EstadoHud {
 }
 /** s que o HUD ainda fica na tela depois de mirar, atirar, recarregar, levar um golpe, curar ou trocar de arma. */
 export const HUD_FICA = 4
-export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, secundaria: null, roda: false, aponta: -1, ponteiro: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: -1, mira: false })
+export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, secundaria: null, roda: false, aponta: -1, ponteiro: null, calor: 0, travada: 0, balas: 0, reserva: 0, recarregando: false, espectral: 0, carga: -1, mira: false })
 
 /** O chefe em cima: o nome e cada barra de vida (0..1, da esquerda; a da direita esvazia primeiro). */
 export interface ChefeHud { nome: string; barras: number[] }
@@ -137,7 +137,7 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       let sub = '', ok = false, nota = ''
       if (k === 'kit') { sub = e.kits <= 0 ? 'sem kits' : `${e.kits} ${e.kits === 1 ? 'kit' : 'kits'} · ${kitOk ? `+${Math.round((AGENTE.kit / AGENTE.vida) * 100)}% de vida` : 'vida cheia'}`; ok = kitOk }
       else if (k === 'pistola') sub = e.travada > 0 ? `superaquecida · ${Math.ceil(e.travada)} s` : `sobrecarga ${Math.round(e.calor * 100)}%`
-      else if (k === 'escopeta') sub = `${e.balas} / ${BALAS} balas`
+      else if (k === 'escopeta') sub = `${e.balas} / ${BALAS} balas · reserva ${e.reserva}`
       else if (k === 'proteluz') sub = `energia ${Math.floor(e.espectral)} / ${ENERGIA}`
       if (k && k !== 'kit') nota = k === e.arma ? 'na mão' : k === 'proteluz' ? 'Q: a granada de luz' : e.arma === 'proteluz' ? 'volta o par de antes' : k === e.secundaria ? 'a do Q' : 'troca a do Q'
       muda('rl', `${k}|${sub}|${ok}|${nota}`, () => {
@@ -188,8 +188,10 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
         quente = e.travada > 0; morno = !quente && e.calor >= 0.7
         anel = arco(C_ARMA, e.calor); linha = quente ? `trava ${Math.ceil(e.travada)} s` : `${Math.round(e.calor * 100)}%`; sub = quente ? 'superaquecida' : 'sobrecarga'
       } else if (e.arma === 'escopeta') {
-        anel = pedacos(e.balas); linha = e.recarregando ? 'recarregando' : `${e.balas} / ${BALAS}`
-        sub = e.recarregando ? 'clique: atirar já' : e.balas < BALAS ? 'R · recarregar' : 'balas'; morno = e.recarregando
+        // o cano e, depois da barra, a reserva (como no Resident Evil); sem reserva, avisa
+        anel = pedacos(e.balas); linha = e.recarregando ? 'recarregando' : `${e.balas} / ${e.reserva}`
+        sub = e.recarregando ? 'clique: atirar já' : e.reserva <= 0 ? (e.balas > 0 ? 'última carga' : 'sem cartuchos') : e.balas < BALAS ? 'R · recarregar' : 'cano / reserva'
+        morno = e.recarregando; quente = e.reserva <= 0 && e.balas === 0
       } else if (e.arma === 'proteluz' && e.carga >= 0) { // carregando o tiro: o anel é a carga; pronta, o dano que sai
         const k = forcaDaCarga(e.carga * LUZ.maximo)
         anel = arco(C_ARMA, e.carga); morno = k >= 0

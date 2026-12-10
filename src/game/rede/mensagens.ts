@@ -66,6 +66,8 @@ export type Msg =
   | { t: 'acertoE'; i: number; dano: number; d: V3 }
   | { t: 'entulho'; i: number; m: '' | 's' | 'a' } // o entulho i quebrou (o host manda) e o espectral que saiu dele
   | { t: 'entulhoAcerto'; i: number; dano: number } // convidado → host: a minha bala pegou o entulho i
+  | { t: 'item'; id: string; k: 'c' | 'k'; p: [number, number, number]; c: number } // host → convidado: caiu um item (os cartuchos, o kit) de p até o chão em c
+  | { t: 'itemPega'; id: string } // quem pegou o item id avisa o outro (some lá)
   | { t: 'rachaAcerto'; id: string; dano: number } // convidado → host: a minha bala pegou a parede rachada id (quebrada, ela vai como porta aberta)
   | { t: 'roteiro'; titulo: string; dica?: string }
   | { t: 'lento'; q: number; dura: number }

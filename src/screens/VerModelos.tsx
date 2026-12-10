@@ -389,7 +389,7 @@ function CenaAgente({ modelo, e, onInfo, onMunicao }: { modelo: ModeloAgente; e:
   const esq = useRef(0)
   const tiros = useRef(e.tiros) // os tiros pedidos que já saíram
   // a munição (as balas da escopeta, o calor da pistola) e o contador que a tela mostra (só quando muda)
-  const municao = useMemo(() => novaMunicao(), []), contador = useRef<string | null | undefined>(undefined)
+  const municao = useMemo(() => ({ ...novaMunicao(), reserva: Infinity }), []), contador = useRef<string | null | undefined>(undefined) // (aqui a reserva não acaba)
   const recargas = useRef(e.recargas)
   const alvo = useMemo(() => new THREE.Vector3(0, 1.45, 8), []) // a mira: para a frente, na altura do peito
   const camera = useThree((s) => s.camera)

@@ -164,7 +164,7 @@ modelos/                   os modelos do Blockbench (.bbmodel), lidos direto pel
                            nicolas.bbmodel, victor.bbmodel e leonardo.bbmodel (o mesmo esqueleto do agente), objetos/<tipo>.bbmodel,
                            aberturas/<tipo>.bbmodel (as portas e janelas; a porta da instalação, a de contenção, a do elevador e a janela da instalação, do capítulo 0; a parede rachada), armas/<nome>.bbmodel (pistola, escopeta, besta, lamparina, proteluz; e o cartucho da recarga),
                            fantasmas/<nome>.bbmodel (a Mãe; a Gralha e o Mestre, do capítulo 2, ainda fora do jogo), demonios/<nome>.bbmodel (os Sombrios: o Assombrado, a Asa sombria, o Devora almas),
-                           entidades/entulho.bbmodel (o entulho com ectoplasma), espectrais/<nome>.bbmodel (o jogo novo: os Sombrios repintados, a Sombra espectral, a Asa espectral e o Devora espectros; o Manto espectral e o Asa do terror; docs/demonios.md)
+                           entidades/entulho.bbmodel (o entulho com ectoplasma), itens/<nome>.bbmodel (os cartuchos e o kit que caem no chão), espectrais/<nome>.bbmodel (o jogo novo: os Sombrios repintados, a Sombra espectral, a Asa espectral e o Devora espectros; o Manto espectral e o Asa do terror; docs/demonios.md)
 public/musica/             as músicas do jogo (menu.mp3: o menu e o criador de mapas; batalha.mp3: as hordas e devorador.mp3:
                            o chefe, na Demo · Intro; perseguicao-gralhas.mp3 e perseguicao-mae.mp3: as perseguições; tensao.mp3 e
                            capitulo-0 a 2.mp3: o ambiente e os menus dos capítulos, ainda sem tocar)
@@ -217,7 +217,7 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            (andar, correr, esquivar; preso e lento), tremor.ts (o tremor da tela: quem causa chama tremerDe;
                            o Testar aplica na câmera), sons.ts (ouvirAgente: os passos, a cambalhota, o golpe,
                            a queda, o kit e os sons das armas no momento da animação), numeros.ts
-  weapons/                 tiro.ts (o gatilho e a cadência), clarao.ts (o clarão no cano), municao.ts (as 4 balas e a
+  weapons/                 tiro.ts (o gatilho e a cadência), clarao.ts (o clarão no cano), municao.ts (as 4 balas, a reserva de cartuchos de Demantino e a
                            recarga da escopeta, a sobrecarga da pistola, a munição espectral da besta, o contador simples), bala.ts (a bala: a mira de verdade, o voo, bater e
                            acertar os alvos; o que a bala atravessa: o Mestre), impacto.ts (as faíscas e a marca), orbes.ts (as orbes de energia espectral que cada acerto solta e o agente absorve), luz.ts (o tiro carregado da Proteluz: a bola de luz e a explosão em área), granada.ts (a granada de luz: o voo pesado, o quique, o pavio), sons.ts (o Sino da pistola, o Ferro que
                            canta da escopeta, a corda de luz da besta, a recarga, a lamparina, onde a bala bate), numeros.ts
@@ -272,6 +272,9 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            e o respingo; os sons de cada um no sons.ts da pasta dele (o Lamento do Assombrado, o Morcego da
                            Asa sombria, o Abismo do Devora almas: ouvirX, depois de animarX, toca cada som no momento da animação)
   enemies/pastas.ts        achar as pastas de uma cópia de modelo pelo nome (avisa se faltar) e as mecha_ que balançam
+  itens/                   (já existe) os itens que caem no chão (10/dez, no estilo do Resident Evil): Itens.tsx (a caixinha de cartuchos de
+                           Demantino e o kit médico: caem dos inimigos, giram e acendem; no chão pega passando por cima, no alto com E;
+                           a dois, o host decide o que cai: fase.itens) e numeros.ts (ITENS, e SOLTA: quem solta o quê)
   capture/                 (já existe) a captura pela lamparina (o jogo novo, docs/demonios.md): captura.ts (a força, o tiro, soltar,
                            romper; os números em CAPTURA) e sinal.ts (o ícone da lamparina e a barra de força em cima do fantasma)
   allies/                  Lara e Nicolas

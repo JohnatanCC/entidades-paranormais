@@ -31,6 +31,7 @@ import { Remoto } from './rede/Remoto'
 import { Entidades } from './entidades/Entidades'
 import { Entulhos } from './entidades/Entulhos'
 import { Rachadas } from './entidades/Rachadas'
+import { Itens, type ControleItens } from './itens/Itens'
 import { Espectrais, type ControleEspectrais } from './entidades/Espectrais'
 import { EspectraisCopia } from './entidades/EspectraisCopia'
 import type { Jogador } from './entidades/foco'
@@ -42,7 +43,7 @@ import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
 import type { Expressao } from './player/rosto'
-import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA, TREMOR } from './player/numeros'
+import { AGENTE, CAMERA, ENGOLIDO, KITS, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA, TREMOR } from './player/numeros'
 import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from './tempo'
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
@@ -60,7 +61,7 @@ import { jogarGranada, novasGranadas, passoGranadas } from './weapons/granada'
 import { GRANADA, LUZ, MUNICAO } from './weapons/numeros'
 import { novosImpactos, passoImpactos } from './weapons/impacto'
 import { grupoDaArma } from './player/arma'
-import { cortarRecarga, ganharEspectral, gastar, novaMunicao, passoMunicao, recarregar, temTiro } from './weapons/municao'
+import { cortarRecarga, ganharCartuchos, ganharEspectral, gastar, novaMunicao, passoMunicao, recarregar, temTiro, voltarMunicao } from './weapons/municao'
 import { novasOrbes, passoOrbes, soltarOrbe } from './weapons/orbes'
 import { alcanceCamera, andarDe, chaoEm, montarMundo, temChao, tetoEm, type Mundo } from './world/colisao'
 import { assadorDe, limitarLampadas, novaLuzVertice } from '../maps/luzAssada'
@@ -107,6 +108,10 @@ export interface AgenteNaFase {
   lentidao: (quanto: number, dura: number) => void
   /** ganhou kits médicos (a onda limpa) */
   darKit: (n: number) => void
+  /** pegou um item do chão (game/itens): os cartuchos na reserva ou o kit; false = cheio (o item fica lá) */
+  receber: (k: 'cartuchos' | 'kit', n: number) => boolean
+  /** uma linha curta na tela ("+4 cartuchos", "A reserva está cheia.") */
+  avisar: (texto: string) => void
   /** ganhou vida (capturou um fantasma), até a cheia */
   curar: (n: number) => void
   /** onde ele volta depois de cair (o começo da arena) */
@@ -121,6 +126,8 @@ export interface AgenteNaFase {
   jogadores: Jogador[]
   /** os espectrais (entidades/Espectrais.tsx): um roteiro invoca por aqui, sem caixa no mapa (as hordas); null no online */
   espectrais: ControleEspectrais | null
+  /** os itens no chão (itens/Itens.tsx): os inimigos soltam por aqui; o E pega os do alto */
+  itens: ControleItens | null
 }
 
 // as teclas de ver o modelo: 1–6 forçam uma expressão, 7–9 uma pose das mãos, 0 solta as duas
@@ -189,7 +196,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     }
     const preso = (sim: boolean) => { const s = est.current; s.j.preso = sim; agente.root.visible = !sim; sombra.visible = !sim; escurecer(sim ? ENGOLIDO.escuro : 0) }
     const f: AgenteNaFase = {
-      agente, mundo, aoVoltar: null, alvos: [], jogadores: [], espectrais: null, lamparina: { ergue: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1) },
+      agente, mundo, aoVoltar: null, alvos: [], jogadores: [], espectrais: null, itens: null, lamparina: { ergue: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1) },
       pode: () => est.current.j.caido < 0 && !est.current.j.preso,
       ferir: (dano, de, sempre = false) => {
         const s = est.current, j = s.j, E = AGENTE.esquiva.invul
@@ -230,13 +237,18 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         preso(false); tranco(agente, Math.PI)
       },
       darKit: (n) => ganharKit(vida, n),
+      receber: (k, n) => {
+        if (k === 'kit') { if (vida.kits >= KITS.max) return false; ganharKit(vida, n); return true }
+        return ganharCartuchos(municao, n) > 0
+      },
+      avisar: (texto) => { const s = est.current; s.msg = texto; s.msgT = 2 },
       curar: (n) => curar(vida, n),
       lentidao: (quanto, dura) => { const L = est.current.lento; if (quanto >= L.quanto * (L.t / L.dura)) Object.assign(L, { quanto, t: dura, dura }) },
       pontoDeVolta: (x, z, yaw) => { est.current.volta = { x, y: chaoEm(mundo, x, z, 0.3) ?? 0, z, yaw } },
     }
     f.jogadores.push({ nome: rede?.nome ?? 'Matheus', p: agente.root.position, pode: f.pode, ferir: (dano, de) => f.ferir(dano, de), lamparina: f.lamparina })
     return f
-  }, [agente, mundo, sombra, vida, hud, rede])
+  }, [agente, mundo, sombra, vida, municao, hud, rede])
   const montou = useRef(aoMontar); montou.current = aoMontar
   useEffect(() => { montou.current?.(naFase) }, [naFase])
   // o teste online: as portas que o outro abriu ou fechou, e o que pegou em mim (o host decide: game/entidades)
@@ -383,7 +395,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         s.j = novoJogador(V.x, chaoEm(mundo, V.x, V.z, V.y + 0.3) ?? V.y, V.z, V.yaw)
         s.camYaw = V.yaw; s.pitch = -0.12; s.pivX = V.x; s.pivZ = V.z; s.pivY = s.j.y
         s.escuro = 0; escuroRef.current(0); s.lento.t = 0
-        voltarVida(vida); Object.assign(municao, novaMunicao()) // volta com a vida e a munição cheias (e os kits do começo)
+        voltarVida(vida); voltarMunicao(municao) // volta com a vida e a munição cheias (e os kits e os cartuchos do começo)
         naFase.aoVoltar?.()
         return // o próximo quadro começa em pé, no lugar novo
       }
@@ -425,6 +437,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     // as portas: a mais perto na frente (do corpo ou da câmera); E abre, fecha ou diz por que não
     animarPortas(portas, dt)
     const porta = portaPerto(mundo, j.x, j.y, j.z, [j.yaw, s.camYaw])
+    const item = caido || j.preso ? null : naFase.itens?.noAlcance(j.x, j.y, j.z) ?? null // o item no alto (em cima de uma mesa): o E pega antes da porta
     // as armas: a principal (na mão) e a secundária. O Q alterna as duas; a roda de armas (a rodinha do mouse) põe a escolhida na mão e
     // a que estava na mão vira a secundária; a fatia do kit cura (como o F). A Proteluz é uma troca temporária: a mão fica
     // livre para conjurar e o par fica guardado (o Q vira a granada de luz, na próxima etapa); escolher uma arma na roda
@@ -450,7 +463,9 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (!caido && naRoda === 'kit') { if (usarKit(vida)) somDoKit(); else { s.msg = vida.kits <= 0 ? 'Sem kits.' : 'A vida está cheia.'; s.msgT = 1.8 } }
     else if (!caido && naRoda && naRoda !== 'kit' && naRoda !== 'proteluz') empunhar(naRoda)
     // (a mão esquerda vai à maçaneta: também na trancada, ele tenta)
-    if (acoes.interagir() && porta && !caido) {
+    const interage = acoes.interagir()
+    if (interage && item) naFase.itens?.pegar(item.id)
+    else if (interage && porta && !caido) {
       const antes = portas.get(porta.id)?.aberta
       const msg = usarPorta(mundo, portas, porta, j.x, j.z); if (msg) { s.msg = msg; s.msgT = 2.5 }
       const viva = portas.get(porta.id) // abriu ou fechou: o outro jogador vê
@@ -460,7 +475,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (s.abrir.t >= 0 && (s.abrir.t += dt) > DURA_ALCANCE) s.abrir.t = -1
     acoes.fimDoQuadro()
     s.msgT -= dt
-    const dica = s.msgT > 0 ? s.msg : s.dicaDois ?? (porta ? dicaDaPorta(porta, portas) : null)
+    const dica = s.msgT > 0 ? s.msg : s.dicaDois ?? item?.dica ?? (porta ? dicaDaPorta(porta, portas) : null)
     if (dica !== s.dica) { s.dica = dica; dicaRef.current(dica) }
     agente.root.position.set(j.x, j.y, j.z)
     sombra.position.set(j.x, j.y + 0.03, j.z) // o círculo escuro nos pés
@@ -475,7 +490,9 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     // a munição: R recarrega a escopeta, atirar vazia também; um clique novo com bala corta a recarga (segurando o
     // gatilho, ela continua); esquivar e cair cortam
     const atira = acoes.atirar() && j.esquiva < 0 && !caido && !j.preso && !defende
-    if (agente.arma === 'escopeta' && !caido && (recarrega || (atira && municao.balas === 0))) recarregar(municao)
+    if (agente.arma === 'escopeta' && !caido && (recarrega || (atira && municao.balas === 0))) {
+      if (!recarregar(municao) && municao.reserva <= 0 && municao.balas < MUNICAO.escopeta.balas && (recarrega || clicou)) { s.msg = 'Sem cartuchos de Demantino.'; s.msgT = 1.8 }
+    }
     else if (agente.arma === 'escopeta' && atira && clicou && municao.balas > 0) cortarRecarga(municao)
     passoMunicao(municao, agente.arma, j.esquiva < 0 && !caido, dt)
     const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso, carga: carregando ? Math.min(1, s.carga / LUZ.maximo) : -1, primeira: s.fora < 0.5 }
@@ -548,7 +565,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = s.magia ? 'proteluz' : agente.arma; hud.secundaria = s.magia ? 'granada' : s.secundaria
     if (acoes.rodaAberta() && !hud.roda) somDaRoda()
     hud.roda = acoes.rodaAberta(); hud.aponta = acoes.rodaAponta(); hud.ponteiro = acoes.rodaPonteiro()
-    hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.recarregando = municao.recarga >= 0
+    hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.reserva = municao.reserva; hud.recarregando = municao.recarga >= 0
     hud.espectral = municao.espectral; hud.carga = ea.carga; hud.mira = naMira
     // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
     const V = s.viu
@@ -597,6 +614,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} />
     <Entulhos chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     <Rachadas chunks={listaDeBlocos} fase={naFase} rede={rede?.con} portas={portas} />
+    <Itens fase={naFase} rede={rede?.con} />
     {!rede || rede.con.papel === 'host' ? <Espectrais chunks={listaDeBlocos} fase={naFase} rede={rede} /> : <EspectraisCopia fase={naFase} rede={rede} />}
     {rede ? <Remoto con={rede.con} modelo={rede.outro.modelo} nome={rede.outro.nome} fase={naFase} assa={assa} /> : <Boneco fase={naFase} assa={assa} />}
   </>

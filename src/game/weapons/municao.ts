@@ -6,7 +6,9 @@
 //   pistola: nunca acaba, mas esquenta 2,5% por tiro e não esfria enquanto atira; cheia, trava 5 s (esfriando até 30%)
 //   besta espectral (26/nov): não recarrega (arma de novo sozinha em 0,8 s: a cadência, weapons/tiro.ts); cada virote
 //     gasta 5 de munição espectral; sem munição, não atira
-// Os números em numeros.ts (MUNICAO). A munição da escopeta é infinita por enquanto (a fabricação vem depois).
+// A escopeta tem a reserva de cartuchos de Demantino (10/dez): a recarga tira dela e sem reserva não recarrega; ela volta
+// com os cartuchos que caem no chão (game/itens) e, ao voltar da queda, com pelo menos os do começo.
+// Os números em numeros.ts (MUNICAO).
 import type { Arma } from '../player/arma'
 import { MUNICAO } from './numeros'
 
@@ -14,6 +16,7 @@ const E = MUNICAO.escopeta, P = MUNICAO.pistola, B = MUNICAO.besta, S = MUNICAO.
 
 export interface Municao {
   balas: number // escopeta: as balas no cano
+  reserva: number // escopeta: os cartuchos de Demantino fora do cano
   recarga: number // s desde o começo da recarga (−1 = não está recarregando)
   faltavam: number // quantas balas esta recarga põe (as que faltavam quando começou): a animação puxa só essas
   entraram: number // quantas delas já entraram
@@ -23,7 +26,7 @@ export interface Municao {
   semAtirar: number // s desde o último tiro da pistola
   espectral: number // a energia espectral (a Proteluz gasta; até 50)
 }
-export const novaMunicao = (): Municao => ({ balas: E.balas, recarga: -1, faltavam: 0, entraram: 0, ultimo: 9, calor: 0, travada: 0, semAtirar: 9, espectral: S.inicio })
+export const novaMunicao = (): Municao => ({ balas: E.balas, reserva: E.reserva.inicio, recarga: -1, faltavam: 0, entraram: 0, ultimo: 9, calor: 0, travada: 0, semAtirar: 9, espectral: S.inicio })
 
 /** Quanto dura a recarga de n balas (s). */
 export const duracaoDaRecarga = (n: number) => E.porBala * n
@@ -39,6 +42,13 @@ export function temTiro(m: Municao, arma: Arma | null): boolean {
 /** Ganhou energia espectral (as orbes que os acertos soltam: weapons/orbes.ts), até o máximo. */
 export const ganharEspectral = (m: Municao, n: number) => { m.espectral = Math.min(S.max, m.espectral + n) }
 
+/** Pegou cartuchos de Demantino (o chão), até o máximo da reserva. Devolve quantos entraram. */
+export function ganharCartuchos(m: Municao, n: number): number {
+  const antes = m.reserva; m.reserva = Math.min(E.reserva.max, m.reserva + n); return m.reserva - antes
+}
+/** Voltou da queda: o cano cheio, a pistola fria, a energia cheia; a reserva, pelo menos a do começo. */
+export function voltarMunicao(m: Municao) { Object.assign(m, novaMunicao(), { reserva: Math.max(m.reserva, E.reserva.inicio) }) }
+
 /** Saiu um tiro: a escopeta gasta uma bala; a pistola esquenta e, cheia, trava; a besta gasta a munição espectral. */
 export function gastar(m: Municao, arma: Arma | null) {
   if (arma === 'besta') { m.espectral = Math.max(0, m.espectral - B.porTiro); return }
@@ -49,10 +59,11 @@ export function gastar(m: Municao, arma: Arma | null) {
   }
 }
 
-/** Começa a recarga da escopeta (R, atirar vazia, ou sozinha): só se falta bala e não está recarregando. */
+/** Começa a recarga da escopeta (R, atirar vazia, ou sozinha): só se falta bala, tem reserva e não está recarregando.
+ *  Puxa só as que a reserva tem. */
 export function recarregar(m: Municao): boolean {
-  if (m.recarga >= 0 || m.balas >= E.balas) return false
-  m.recarga = 0; m.faltavam = E.balas - m.balas; m.entraram = 0
+  if (m.recarga >= 0 || m.balas >= E.balas || m.reserva <= 0) return false
+  m.recarga = 0; m.faltavam = Math.min(E.balas - m.balas, m.reserva); m.entraram = 0
   return true
 }
 
@@ -69,16 +80,16 @@ export function passoMunicao(m: Municao, arma: Arma | null, pode: boolean, dt: n
   if (m.travada > 0) { m.travada = Math.max(0, m.travada - dt); m.calor = P.volta + (1 - P.volta) * (m.travada / P.trava) }
   else if (m.semAtirar > P.pausa) m.calor = Math.max(0, m.calor - (m.semAtirar > P.espera ? P.esfriaRapido : P.esfria) * dt)
   if (arma !== 'escopeta' || !pode) { m.recarga = -1; return }
-  if (m.recarga < 0 && m.balas === 0 && m.ultimo >= E.auto) recarregar(m)
+  if (m.recarga < 0 && m.balas === 0 && m.ultimo >= E.auto && m.reserva > 0) recarregar(m)
   if (m.recarga < 0) return
   m.recarga += dt
-  while (m.entraram < m.faltavam && m.recarga >= entradaDaBala(m.entraram, m.faltavam)) { m.balas = Math.min(E.balas, m.balas + 1); m.entraram++ }
+  while (m.entraram < m.faltavam && m.recarga >= entradaDaBala(m.entraram, m.faltavam)) { m.balas = Math.min(E.balas, m.balas + 1); m.reserva--; m.entraram++ }
   if (m.recarga >= duracaoDaRecarga(m.faltavam)) m.recarga = -1
 }
 
 /** O contador simples do Ver modelos (o jogo usa o HUD, game/hud): o que mostrar da arma na mão, ou null. */
 export function textoDaMunicao(m: Municao, arma: Arma | null): string | null {
-  if (arma === 'escopeta') return `Escopeta ${m.balas}/${E.balas}${m.recarga >= 0 ? ' · recarregando' : ''}`
+  if (arma === 'escopeta') return `Escopeta ${m.balas}/${E.balas} + ${m.reserva}${m.recarga >= 0 ? ' · recarregando' : ''}`
   if (arma === 'pistola') return m.travada > 0 ? `Pistola · travada ${Math.ceil(m.travada)} s` : `Pistola · calor ${Math.round(m.calor * 100)}%`
   if (arma === 'besta') return `Besta · energia espectral ${Math.floor(m.espectral)}/${S.max} (${Math.floor(m.espectral / B.porTiro)} virotes)`
   return null
