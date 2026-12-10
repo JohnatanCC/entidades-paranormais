@@ -72,3 +72,21 @@ export const ENTULHO = { vida: 50, raio: 0.5, caixa: [0.5, 1.05, 0.5], chance: 0
 // parede, a meia altura do vão, atravessando); pulso = o brilho das fendas, que pulsa do quase apagado ao forte (ritmo em
 // rad/s, o mínimo e o máximo; o forte dura pouco: o chamariz); estouro = quantos pedaços voam ao quebrar
 export const RACHADA = { vida: 50, caixa: [0.5, 1.05, 0.2], pulso: { ritmo: 3, min: 0.12, max: 1.8 }, estouro: 70 }
+// Os quebráveis (Quebraveis.tsx; 10/dez): o vaso de porcelana e o caixote de madeira, grandes no chão e pequenos em cima
+// dos móveis (o editor põe o pequeno no tampo do móvel embaixo). Quebram com tiros, como o entulho, mas sem segurar a luta:
+//   vida = de cada tamanho; raio = a colisão dos grandes (m; os pequenos não seguram ninguém); caixa = as meias medidas
+//   do alvo (m: largura, altura, fundo); item = a chance de soltar um item (os cartuchos ou o kit: itens/numeros.ts, SOLTA);
+//   inimigo = a chance de sair um espectral básico; pulso = o brilho das rachaduras (mais leve que o entulho e a parede);
+//   estouro = quantos pedaços voam; treme = s do tranco do tiro
+export const QUEBRAVEL = {
+  vida: { grande: 20, pequeno: 6 },
+  raio: { vaso: 0.32, caixote: 0.48 },
+  caixa: {
+    vaso: [0.3, 0.5, 0.3], 'vaso-pequeno': [0.13, 0.21, 0.13],
+    caixote: [0.45, 0.45, 0.45], 'caixote-pequeno': [0.2, 0.2, 0.2],
+  } as Record<string, [number, number, number]>,
+  item: 0.2, inimigo: 0.02,
+  pulso: { ritmo: 2.2, min: 0.35, max: 1 },
+  estouro: { grande: 40, pequeno: 16 },
+  treme: 0.16,
+}

@@ -3140,6 +3140,21 @@
    "params": {
     "modo": "normal"
    }
+  },
+  {
+   "id": "aparador-q2",
+   "type": "aparador",
+   "level": 0,
+   "pos": [
+    16,
+    0,
+    27.75
+   ],
+   "rot": [
+    0,
+    180,
+    0
+   ]
   }
  ],
  "decals": [],
@@ -3170,6 +3185,48 @@
    "params": {
     "tipo": "entulho",
     "vira": 60
+   }
+  },
+  {
+   "id": "vaso-pequeno-2",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    16.25,
+    0.92,
+    27.75
+   ],
+   "params": {
+    "tipo": "vaso-pequeno",
+    "vira": 0
+   }
+  },
+  {
+   "id": "vaso-4",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    27,
+    0,
+    27
+   ],
+   "params": {
+    "tipo": "vaso",
+    "vira": 0
+   }
+  },
+  {
+   "id": "caixote-3",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    20,
+    0,
+    26.75
+   ],
+   "params": {
+    "tipo": "caixote",
+    "vira": 30
    }
   }
  ]

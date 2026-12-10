@@ -3139,6 +3139,62 @@
     "tipo": "entulho",
     "vira": 30
    }
+  },
+  {
+   "id": "vaso-pequeno-1",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    15.5,
+    0.92,
+    4.25
+   ],
+   "params": {
+    "tipo": "vaso-pequeno",
+    "vira": 0
+   }
+  },
+  {
+   "id": "vaso-1",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    5,
+    0,
+    5
+   ],
+   "params": {
+    "tipo": "vaso",
+    "vira": 0
+   }
+  },
+  {
+   "id": "caixote-1",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    12,
+    0,
+    5.25
+   ],
+   "params": {
+    "tipo": "caixote",
+    "vira": 10
+   }
+  },
+  {
+   "id": "caixote-2",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    13,
+    0,
+    5.5
+   ],
+   "params": {
+    "tipo": "caixote",
+    "vira": -25
+   }
   }
  ]
 }

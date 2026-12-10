@@ -31,6 +31,7 @@ import { Remoto } from './rede/Remoto'
 import { Entidades } from './entidades/Entidades'
 import { Entulhos } from './entidades/Entulhos'
 import { Rachadas } from './entidades/Rachadas'
+import { Quebraveis } from './entidades/Quebraveis'
 import { Itens, type ControleItens } from './itens/Itens'
 import { Espectrais, type ControleEspectrais } from './entidades/Espectrais'
 import { EspectraisCopia } from './entidades/EspectraisCopia'
@@ -614,6 +615,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} />
     <Entulhos chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     <Rachadas chunks={listaDeBlocos} fase={naFase} rede={rede?.con} portas={portas} />
+    <Quebraveis chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     <Itens fase={naFase} rede={rede?.con} />
     {!rede || rede.con.papel === 'host' ? <Espectrais chunks={listaDeBlocos} fase={naFase} rede={rede} /> : <EspectraisCopia fase={naFase} rede={rede} />}
     {rede ? <Remoto con={rede.con} modelo={rede.outro.modelo} nome={rede.outro.nome} fase={naFase} assa={assa} /> : <Boneco fase={naFase} assa={assa} />}

@@ -3112,6 +3112,21 @@
    "params": {
     "modo": "normal"
    }
+  },
+  {
+   "id": "mesa-pequena-q3",
+   "type": "mesa-pequena",
+   "level": 0,
+   "pos": [
+    11,
+    0,
+    17
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
   }
  ],
  "decals": [],
@@ -3142,6 +3157,34 @@
    "params": {
     "tipo": "entulho",
     "vira": -45
+   }
+  },
+  {
+   "id": "vaso-pequeno-3",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    11,
+    0.75,
+    17
+   ],
+   "params": {
+    "tipo": "vaso-pequeno",
+    "vira": 0
+   }
+  },
+  {
+   "id": "vaso-3",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    5,
+    0,
+    27
+   ],
+   "params": {
+    "tipo": "vaso",
+    "vira": 0
    }
   }
  ]

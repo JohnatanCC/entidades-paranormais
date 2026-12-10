@@ -1,13 +1,15 @@
 // A aba Entidades: escolha uma entidade na gaveta e clique no chão para pôr (encaixa a cada 0,25 m); R gira para onde ela
 // olha (45°). Clique numa entidade para escolher e arraste para mover; Ctrl + clique (ou Delete) apaga. No Testar, cada
 // uma ganha vida (game/entidades). No mapa ela é um ponto (kind 'entidade'); aqui aparece como uma marca colorida, com a
-// seta para onde olha (MarcasDeEntidades, visíveis em todas as ferramentas fora do Testar).
+// seta para onde olha (MarcasDeEntidades, visíveis em todas as ferramentas fora do Testar). As que ficam em cima de um
+// móvel (o vaso e o caixote pequenos: apoio 'movel') vão para o tampo do móvel embaixo do clique; sem móvel, para o chão.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ENTIDADES, caixaDe } from '../maps/entidades'
+import { topoDoMovel } from '../maps/objetos'
 import { LEVEL_H, type ScriptPoint, type Vec3 } from '../maps/types'
-import { entidades, type MapDoc } from './doc'
+import { entidades, objetos, type MapDoc } from './doc'
 
 const GRADE = 0.25, PEGA = 0.5 // m: o encaixe; a distância do clique até a marca que conta como "clicou nela"
 const encaixa = (v: number) => Math.round(v / GRADE) * GRADE
@@ -71,6 +73,9 @@ export function FerramentaEntidades({ doc, andar, tipo, vira, selecionada, onPor
   const setArrasto = (a: Arrasto | null) => { arrastoRef.current = a; setArrastoState(a) }
   const y = andar * LEVEL_H
   const lista = useMemo(() => entidades(doc).filter((p) => p.level === andar), [doc, andar])
+  const moveis = useMemo(() => objetos(doc), [doc])
+  /** Onde a entidade fica no ponto: no chão do andar, ou no tampo do móvel embaixo (apoio 'movel'). */
+  const ponto = (t: string, x: number, z: number): Vec3 => [encaixa(x), ENTIDADES[t]?.apoio === 'movel' ? topoDoMovel(moveis, andar, encaixa(x), encaixa(z)) ?? y : y, encaixa(z)]
   const sel = selecionada ? lista.find((p) => p.id === selecionada) : undefined
   const arrastandoId = arrasto?.mexeu ? arrasto.id : null
   useEffect(() => { onArrastando(arrastandoId) }, [arrastandoId, onArrastando])
@@ -91,8 +96,8 @@ export function FerramentaEntidades({ doc, andar, tipo, vira, selecionada, onPor
   function move(e: ThreeEvent<PointerEvent>) {
     const x = e.point.x, z = e.point.z, a = arrastoRef.current
     if (a) {
-      const pos: Vec3 = [encaixa(x), y, encaixa(z)]
-      if (pos[0] !== a.pos[0] || pos[2] !== a.pos[2]) setArrasto({ ...a, pos, mexeu: true })
+      const ex = lista.find((p) => p.id === a.id), pos = ponto(ex ? tipoDe(ex) : '', x, z)
+      if (pos[0] !== a.pos[0] || pos[2] !== a.pos[2] || pos[1] !== a.pos[1]) setArrasto({ ...a, pos, mexeu: true })
       return
     }
     const sobre = perto(x, z), nx = encaixa(x), nz = encaixa(z)
@@ -109,7 +114,7 @@ export function FerramentaEntidades({ doc, andar, tipo, vira, selecionada, onPor
       setArrasto({ id: ex.id, pos: ex.pos, mexeu: false })
       return
     }
-    if (tipo) onPor(tipo, [encaixa(e.point.x), y, encaixa(e.point.z)])
+    if (tipo) onPor(tipo, ponto(tipo, e.point.x, e.point.z))
     else onSelecionar(null)
   }
   function up(e: ThreeEvent<PointerEvent>) {
@@ -130,7 +135,7 @@ export function FerramentaEntidades({ doc, andar, tipo, vira, selecionada, onPor
       </mesh>
       {sel && !arrasto?.mexeu && <Marca tipo={tipoDe(sel)} pos={sel.pos} vira={viraDe(sel)} cor={realce} opaca={0.35} />}
       {arrasto?.mexeu && arrastado && <Marca tipo={tipoDe(arrastado)} pos={arrasto.pos} vira={viraDe(arrastado)} raio={raioDe(arrastado)} />}
-      {tipo && mira && !mira.sobre && !arrasto && <Marca tipo={tipo} pos={[mira.x, y, mira.z]} vira={vira} opaca={0.3} />}
+      {tipo && mira && !mira.sobre && !arrasto && <Marca tipo={tipo} pos={ponto(tipo, mira.x, mira.z)} vira={vira} opaca={0.3} />}
     </group>
   )
 }

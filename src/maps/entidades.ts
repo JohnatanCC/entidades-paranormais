@@ -7,6 +7,7 @@ export interface DefEntidade {
   altura: number // m: a altura da marca (o tamanho dela)
   voa: boolean // a marca fica no ar (a Gralha nasce pousada, mas o ponto é onde ela fica)
   sobre: string // o que ela faz no Testar (aparece na gaveta)
+  apoio?: 'movel' // fica em cima do móvel embaixo dela (o editor põe no tampo; sem móvel, no chão)
 }
 
 export const ENTIDADES: Record<string, DefEntidade> = {
@@ -15,6 +16,10 @@ export const ENTIDADES: Record<string, DefEntidade> = {
   gralha: { nome: 'Gralha', cor: '#6a6a7a', altura: 0.5, voa: true, sobre: 'Pousada até ver o agente; voa em volta dele e mergulha; morre com tiros' },
   'devora-espectros': { nome: 'Devora espectros', cor: '#7fd8ff', altura: 1.5, voa: false, sobre: 'O fantasma capturável: flutua parado até ver o agente; caça com o bote, a mordida e cospe espectrais. Zerado, fica fraco e volta' },
   entulho: { nome: 'Entulho com ectoplasma', cor: '#30a6da', altura: 2.1, voa: false, sobre: 'Bloqueia o caminho e quebra com tiros (50 de vida; cada acerto solta energia). Quebrado, deixa uma poça e, na sorte, solta uma Sombra ou uma Asa espectral' },
+  vaso: { nome: 'Vaso de porcelana', cor: '#e8c9d2', altura: 1, voa: false, sobre: 'Quebra com tiros (20 de vida). Pode soltar cartuchos ou um kit (20%) e, raramente, um espectral (2%)' },
+  'vaso-pequeno': { nome: 'Vaso pequeno', cor: '#e8c9d2', altura: 0.42, voa: false, apoio: 'movel', sobre: 'Em cima do móvel embaixo dele. Quebra com tiros (6 de vida); o que soltar fica no tampo (E pega)' },
+  caixote: { nome: 'Caixote de madeira', cor: '#b08a5a', altura: 0.9, voa: false, sobre: 'Quebra com tiros (20 de vida). Pode soltar cartuchos ou um kit (20%) e, raramente, um espectral (2%)' },
+  'caixote-pequeno': { nome: 'Caixote pequeno', cor: '#b08a5a', altura: 0.4, voa: false, apoio: 'movel', sobre: 'Em cima do móvel embaixo dele. Quebra com tiros (6 de vida); o que soltar fica no tampo (E pega)' },
   caixa: { nome: 'Caixa de espectrais', cor: '#4cc3ff', altura: 0.4, voa: false, sobre: 'Invisível no jogo: o agente chegando perto, invoca um espectral (a Sombra ou a Asa). As cargas, a recarga e o máximo no painel' },
 }
 

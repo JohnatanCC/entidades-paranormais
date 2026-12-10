@@ -3,7 +3,7 @@
 // e o que ele tem de especial. A forma e a pintura vêm do modelo no Blockbench: modelos/objetos/<tipo>.bbmodel
 // (decidido em 10/nov; 32 px por metro, como o cenário). Sem three aqui: o desenho é montado em render/objetos3d.ts.
 // Referencial: origem no centro da base do objeto; +z é a FRENTE (o lado que fica para a sala quando encosta na parede).
-import { LEVEL_H } from './types'
+import { LEVEL_H, type Prop } from './types'
 
 export type Grupo = 'casa' | 'intro' | 'submundo' | 'luz'
 
@@ -112,3 +112,19 @@ export const OBJETOS: Record<string, ObjDef> = {
 }
 
 export const GRUPOS: [Grupo, string][] = [['casa', 'A casa'], ['intro', 'A instalação'], ['submundo', 'O submundo'], ['luz', 'Luz']]
+
+/** A altura do tampo do móvel que cobre o ponto (x, z) no andar (o mais alto; a caixa do catálogo, girada), ou null:
+ *  os quebráveis pequenos (o vaso, o caixote) ficam em cima. O que fica no teto, na parede e o tapete não contam. */
+export function topoDoMovel(props: Prop[], level: number, x: number, z: number): number | null {
+  let melhor: number | null = null
+  for (const p of props) {
+    const def = OBJETOS[p.type]
+    if (p.level !== level || !def || def.apoio === 'teto' || def.apoio === 'parede' || def.tam[1] < 0.15) continue
+    const a = (p.rot[1] * Math.PI) / 180, dx = x - p.pos[0], dz = z - p.pos[2]
+    const lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a)
+    if (Math.abs(lx) > def.tam[0] / 2 || Math.abs(lz) > def.tam[2] / 2) continue
+    const topo = p.pos[1] + def.tam[1]
+    if (melhor === null || topo > melhor) melhor = topo
+  }
+  return melhor
+}

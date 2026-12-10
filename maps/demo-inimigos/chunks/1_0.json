@@ -3112,6 +3112,36 @@
    "params": {
     "modo": "normal"
    }
+  },
+  {
+   "id": "aparador-q1",
+   "type": "aparador",
+   "level": 0,
+   "pos": [
+    16,
+    0,
+    4.25
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "mesa-pequena-q4",
+   "type": "mesa-pequena",
+   "level": 0,
+   "pos": [
+    21,
+    0,
+    15.5
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
   }
  ],
  "decals": [],
@@ -3128,6 +3158,62 @@
    "params": {
     "tipo": "entulho",
     "vira": -20
+   }
+  },
+  {
+   "id": "caixote-pequeno-1",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    16.5,
+    0.92,
+    4.25
+   ],
+   "params": {
+    "tipo": "caixote-pequeno",
+    "vira": 15
+   }
+  },
+  {
+   "id": "caixote-pequeno-2",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    21,
+    0.75,
+    15.5
+   ],
+   "params": {
+    "tipo": "caixote-pequeno",
+    "vira": -20
+   }
+  },
+  {
+   "id": "vaso-2",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    27,
+    0,
+    5
+   ],
+   "params": {
+    "tipo": "vaso",
+    "vira": 0
+   }
+  },
+  {
+   "id": "caixote-4",
+   "kind": "entidade",
+   "level": 0,
+   "pos": [
+    26.75,
+    0,
+    12
+   ],
+   "params": {
+    "tipo": "caixote",
+    "vira": 0
    }
   }
  ]

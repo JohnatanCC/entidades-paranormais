@@ -330,7 +330,11 @@ HUD mostra o cano e a reserva ("4 / 12", como no Resident Evil). A reserva volta
 acendem (as pontas azuis, a cruz vermelha) para serem vistos no escuro. No chão, pega passando por cima; no alto (em
 cima de uma mesa), com **E**; cheio, não pega (fica lá). Quem solta: a Sombra e a Asa espectral, 12%; os fantasmas
 capturados (o Manto, o Devora espectros, o Asa do terror), sempre; caindo um item, 70% são cartuchos e 30% o kit (os
-números em `itens/numeros.ts`). Depois, as caixas e os vasos que quebram (a etapa seguinte). A dois, o host decide o que
+números em `itens/numeros.ts`). Também caem dos **quebráveis** (10/dez, a aba Entidades): o vaso de porcelana (branco, os painéis vinho com as folhas
+douradas, as alças de ouro) e o caixote de madeira, grandes no chão (seguram o agente) e pequenos em cima dos móveis (o
+editor põe no tampo do móvel embaixo; o que soltam fica no tampo e sai com E). Têm rachaduras leves de ectoplasma que
+pulsam devagar; 20 de vida (o pequeno, 6), quebram em cacos ou lascas, soltam um item em 20% e um espectral básico em
+2% (QUEBRAVEL em `game/entidades/numeros.ts`). A dois, o host decide o que
 cai e quem pegar primeiro leva; cada um tem a sua munição. A fabricação de munição saiu dos planos (os itens fazem o
 papel dela).
 
