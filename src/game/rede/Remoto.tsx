@@ -1,7 +1,7 @@
 // O outro jogador no teste online (docs/teste-online.md): o corpo dele, montado aqui e movido pelas poses que chegam
 // pela rede (20/s). Entre uma pose e outra ele desliza até a última (amortecido: sem trancos), e o corpo é animado aqui
 // mesmo com o que a pose diz (andar, correr, esquivar, mirar, cair, a mão na maçaneta); os passos e o tiro soam no
-// lugar dele. A bala dele e a bola de luz da Proteluz aparecem aqui também (só a imagem: quem decide o acerto é o host).
+// lugar dele. A bala dele, a bola de luz e a granada da Proteluz aparecem aqui também (só a imagem: quem decide o acerto é o host).
 // Ele entra em fase.jogadores: no host, as entidades o veem, caçam e ferem (a ferida vai para ele pela rede).
 // A lamparina dele não acende aqui (a luz da lamparina é uma só no jogo, a do jogador local): o feixe dele conta para o
 // Mestre pela pose (lamp = erguida).
@@ -15,12 +15,13 @@ import type { Jogador } from '../entidades/foco'
 import { animarAgente, type EstadoAnim } from '../player/animacao'
 import { pegarArma } from '../player/arma'
 import { montarAgente, type ModeloAgente } from '../player/modelo'
-import { montarProteluz, soltarLuz, soltarOnda } from '../player/proteluz'
+import { arremessar, montarProteluz, soltarLuz, soltarOnda } from '../player/proteluz'
 import { ouvirAgente } from '../player/sons'
 import type { AgenteNaFase } from '../Testar'
 import { atirar, novasBalas, passoBalas } from '../weapons/bala'
 import { novosImpactos, passoImpactos } from '../weapons/impacto'
-import { somDaBala, somDaExplosao, soltaLuz } from '../weapons/sons'
+import { jogaGranada, somDaBala, somDaExplosao, somDaGranada, somDoQuique, soltaLuz } from '../weapons/sons'
+import { estourarGranada, granadaDoOutro, novasGranadas, passoGranadas } from '../weapons/granada'
 import { lancarLuz, novasLuzes, passoLuzes } from '../weapons/luz'
 import { somEm } from '../enemies/sons'
 import { TIRO } from '../weapons/numeros'
@@ -37,7 +38,7 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
   const scene = useThree((s) => s.scene)
   const a = useMemo(() => { const x = montarAgente(modelo); pegarArma(x, 'pistola'); montarProteluz(x); return x }, [modelo])
   const sombra = useMemo(() => novaSombraDeChao(), []), luz = useMemo(() => novaLuzVertice(), [])
-  const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []), luzes = useMemo(() => novasLuzes(), [])
+  const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []), luzes = useMemo(() => novasLuzes(), []), granadas = useMemo(() => novasGranadas(), [])
   const est = useRef({ pose: null as Pose | null, yaw: 0, quadro: 0, tiro: false })
   const v = useMemo(() => ({ alvo: new THREE.Vector3(), mao: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3() }), [])
   const jogador = useMemo<Jogador>(() => ({
@@ -50,7 +51,7 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
   }), [a, con, nome])
 
   useEffect(() => {
-    scene.add(a.root, sombra, balas.grupo, impactos.grupo, luzes.grupo)
+    scene.add(a.root, sombra, balas.grupo, impactos.grupo, luzes.grupo, granadas.malha)
     const entra = () => { if (!fase.jogadores.includes(jogador)) fase.jogadores.push(jogador) }
     a.root.visible = sombra.visible = !!est.current.pose // até a primeira pose, escondido
     if (est.current.pose) entra()
@@ -66,18 +67,21 @@ export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo
     })
     const paraOnda = con.ouvir('onda', () => soltarOnda(a)) // o parry perfeito dele: a onda sai dele aqui também
     const paraLuz = con.ouvir('luz', (m) => { lancarLuz(luzes, v.de.set(...m.de), v.para.set(...m.para), m.k); soltarLuz(a); somEm(v.de, soltaLuz, 3, 1) })
+    const paraGranada = con.ouvir('granada', (m) => { arremessar(a); granadaDoOutro(granadas, v.de.set(...m.de), v.para.set(...m.v), m.id); somEm(v.de, jogaGranada, 3, 1) })
+    const paraEstoura = con.ouvir('estoura', (m) => estourarGranada(granadas, m.id, v.de.set(...m.p), luzes, impactos, somDaGranada))
     return () => {
-      paraPose(); paraTiro(); paraOnda(); paraLuz()
-      scene.remove(a.root, sombra, balas.grupo, impactos.grupo, luzes.grupo)
+      paraPose(); paraTiro(); paraOnda(); paraLuz(); paraGranada(); paraEstoura()
+      scene.remove(a.root, sombra, balas.grupo, impactos.grupo, luzes.grupo, granadas.malha)
       const i = fase.jogadores.indexOf(jogador); if (i >= 0) fase.jogadores.splice(i, 1)
     }
-  }, [scene, a, sombra, balas, impactos, luzes, con, fase, jogador, v])
+  }, [scene, a, sombra, balas, impactos, luzes, granadas, con, fase, jogador, v])
 
   useFrame((_, dtBruto) => {
     const s = est.current, P = s.pose
     const dt = Math.min(dtBruto, 0.05)
     passoBalas(balas, dt, fase.mundo, [], impactos, (p, arma, alvo) => somDaBala(p, arma, alvo, s.quadro))
     passoLuzes(luzes, dt, fase.mundo, null, impactos, (p) => somDaExplosao(p))
+    passoGranadas(granadas, dt, fase.mundo, null, luzes, impactos, somDoQuique)
     passoImpactos(impactos, dt)
     if (!P) return
     const r = a.root.position

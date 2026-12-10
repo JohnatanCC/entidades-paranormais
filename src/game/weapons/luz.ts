@@ -19,7 +19,7 @@ export const danoDaLuz = (k: number) => LUZ.dano + (LUZ.danoMax - LUZ.dano) * k
 
 const MAX = 8, MAX_EXP = 8
 interface Bola { viva: boolean; p: THREE.Vector3; v: THREE.Vector3; k: number; dist: number }
-interface Explosao { t: number; p: THREE.Vector3; k: number }
+interface Explosao { t: number; p: THREE.Vector3; tam: number }
 export interface Luzes { grupo: THREE.Group; miolo: THREE.InstancedMesh; halo: THREE.InstancedMesh; exps: THREE.InstancedMesh; b: Bola[]; e: Explosao[]; pe: number }
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -37,7 +37,7 @@ export function novasLuzes(): Luzes {
   return {
     grupo, miolo, halo, exps, pe: 0,
     b: Array.from({ length: MAX }, () => ({ viva: false, p: new THREE.Vector3(), v: new THREE.Vector3(), k: 0, dist: 0 })),
-    e: Array.from({ length: MAX_EXP }, () => ({ t: 99, p: new THREE.Vector3(), k: 0 })),
+    e: Array.from({ length: MAX_EXP }, () => ({ t: 99, p: new THREE.Vector3(), tam: 1 })),
   }
 }
 
@@ -52,11 +52,12 @@ export function lancarLuz(L: Luzes, de: THREE.Vector3, para: THREE.Vector3, k: n
 const tamDe = (k: number) => LUZ.tam + (LUZ.tamMax - LUZ.tam) * k
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _cor = new THREE.Color()
 
-/** A explosão em p: a imagem e, com alvos, o dano da área (cada dono uma vez só). Devolve se a área decidiu algum. */
-function explodir(L: Luzes, p: THREE.Vector3, k: number, n: THREE.Vector3, alvos: Alvejavel[] | null, I: Impactos, vale: number): boolean {
+/** Uma explosão de luz em p (o tiro carregado e a granada, weapons/granada.ts): a imagem (tam = o tamanho, 1 = o do tiro)
+ *  e, com alvos, o dano em todos até raio m (cada dono uma vez só). n = para onde saem as faíscas. Devolve se decidiu algum. */
+export function explodirLuz(L: Luzes, p: THREE.Vector3, n: THREE.Vector3, alvos: Alvejavel[] | null, I: Impactos, dano: number, raio: number, tam: number): boolean {
   const e = L.e[L.pe]; L.pe = (L.pe + 1) % MAX_EXP
-  e.t = 0; e.k = k; e.p.copy(p)
-  faiscas(I, p, n, LUZ.cor, 10)
+  e.t = 0; e.tam = tam; e.p.copy(p)
+  faiscas(I, p, n, LUZ.cor, Math.round(10 * tam))
   if (!alvos) return false
   let decidiu = false
   const pegos = new Set<object>()
@@ -65,10 +66,10 @@ function explodir(L: Luzes, p: THREE.Vector3, k: number, n: THREE.Vector3, alvos
     if (pegos.has(dono)) continue
     // a distância até a caixa (o ponto da caixa mais perto da explosão)
     _c.set(Math.max(a.c.x - a.m.x, Math.min(a.c.x + a.m.x, p.x)), Math.max(a.c.y - a.m.y, Math.min(a.c.y + a.m.y, p.y)), Math.max(a.c.z - a.m.z, Math.min(a.c.z + a.m.z, p.z)))
-    if (_c.distanceTo(p) > LUZ.raio) continue
+    if (_c.distanceTo(p) > raio) continue
     pegos.add(dono)
     _d.subVectors(a.c, p); if (_d.lengthSq() < 1e-6) _d.copy(n).negate(); _d.normalize()
-    if (a.acerta(LUZ.area * vale, a.c.clone(), _d.clone())) decidiu = true
+    if (a.acerta(dano, a.c.clone(), _d.clone())) decidiu = true
   }
   return decidiu
 }
@@ -88,11 +89,11 @@ export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | 
         if (alvo) { // pegou direto: o dano do tiro e a área
           b.viva = false
           const direto = !!alvo.acerta(danoDaLuz(b.k) * vale, _p.clone(), _d.clone())
-          const area = explodir(L, _p, b.k, _n.copy(_d).negate(), alvos, I, vale)
+          const area = explodirLuz(L, _p, _n.copy(_d).negate(), alvos, I, LUZ.area * vale, LUZ.raio, 0.8 + 0.4 * b.k)
           aoExplodir?.(_p, true, direto || area)
           break
         }
-        if (bateNoMundo(m, _p, _n)) { b.viva = false; marca(I, _p, _n); aoExplodir?.(_p, false, explodir(L, _p, b.k, _n, alvos, I, vale)); break }
+        if (bateNoMundo(m, _p, _n)) { b.viva = false; marca(I, _p, _n); aoExplodir?.(_p, false, explodirLuz(L, _p, _n, alvos, I, LUZ.area * vale, LUZ.raio, 0.8 + 0.4 * b.k)); break }
         b.p.copy(_p); b.dist += total / passos
         if (b.dist > BALA.alcance) b.viva = false
       }
@@ -112,7 +113,7 @@ export function passoLuzes(L: Luzes, dt: number, m: Mundo, alvos: Alvejavel[] | 
     const vivaE = e.t < D.dura
     if (vivaE) {
       const u = e.t / D.dura, abre = 1 - (1 - u) ** 3
-      L.exps.setMatrixAt(i, _m.compose(e.p, _q.identity(), _s.setScalar(0.2 + D.tam * (0.8 + 0.4 * e.k) * abre)))
+      L.exps.setMatrixAt(i, _m.compose(e.p, _q.identity(), _s.setScalar(0.2 + D.tam * e.tam * abre)))
       L.exps.setColorAt(i, _cor.copy(COR).multiplyScalar(0.5 * (1 - u) ** 2)) // fraca: aditiva, por cima de tudo, não pode estourar a tela
       e.t += dt; viva = true
     } else if (e.t < 99) { e.t = 99; L.exps.setMatrixAt(i, ZERO) }

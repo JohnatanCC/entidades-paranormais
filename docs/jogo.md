@@ -39,7 +39,7 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
     contato numa área pequena (35 de dano + 10 na área); segurando até 1,4 s, ela sai mais rápida e mais forte, até 55
     (+ 10); solto antes de 0,8 s, não sai nada. Cada tiro gasta 3 de energia (era 1). A área (2,2 m) pega cada inimigo uma vez;
     quem a bola pegou direto leva os dois (até 65). Em primeira pessoa, a mão da Proteluz sobe para aparecer na tela, e as armas ficam meio levantadas parado (para se ver o que está na mão). Defender, esquivar e cair cortam a carga. A dois, o outro vê a bola;
-  - 3: **a granada de luz** (o Q, com a Proteluz na mão): arremessada, com física pesada (de perto); explode no contato com
+  - ✅ 3 (10/dez): **a granada de luz** (o Q, com a Proteluz na mão; o braço arma e joga, ela pisca cada vez mais rápido, quica pesada, e a explosão faz a tela tremer; 3 m de raio; sem energia, o Q do HUD fica apagado): arremessada, com física pesada (de perto); explode no contato com
     um inimigo ou 1,5 s depois de cair, com 50 de dano na área; gasta 15 de energia.
 - **O HUD some explorando (10/dez):** depois de 4 s sem nada acontecer ele some devagar; volta ao mirar, atirar,
   recarregar, levar golpe, curar, trocar de arma ou cair, e fica na tela com o agente machucado.

@@ -35,26 +35,27 @@ import type { Jogador } from './entidades/foco'
 import { animarAgente } from './player/animacao'
 import { ARMAS_DO_COMECO, NA_RODA, pegarArma, type Arma } from './player/arma'
 import { descartarLamparina, montarLamparina } from './player/lamparina'
-import { montarProteluz, soltarLuz, soltarOnda } from './player/proteluz'
+import { arremessar, montarProteluz, soltarLuz, soltarOnda } from './player/proteluz'
 import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
 import type { Expressao } from './player/rosto'
-import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA } from './player/numeros'
+import { AGENTE, CAMERA, ENGOLIDO, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA, TREMOR } from './player/numeros'
 import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from './tempo'
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
 import { HUD_FICA, novoEstadoHud, type EstadoHud } from './hud/Hud'
 import { ouvirAgente, somDaLuz, somDaProteluz, somDaRoda, somDoKit } from './player/sons'
 import { ouvinte } from '../audio/espaco'
-import { aplicarTremor } from './player/tremor'
-import { absorveOrbe, somDaBala, somDaExplosao } from './weapons/sons'
+import { aplicarTremor, tremerDe } from './player/tremor'
+import { absorveOrbe, somDaBala, somDaExplosao, somDaGranada, somDoQuique } from './weapons/sons'
 import { som } from '../audio/sintese'
 import { passoGolpes } from '../render/golpe'
 import { gatilho } from './weapons/tiro'
 import { atirar, novasBalas, passoBalas, pontoMirado, type Alvejavel } from './weapons/bala'
 import { forcaDaCarga, lancarLuz, novasLuzes, passoLuzes } from './weapons/luz'
-import { LUZ } from './weapons/numeros'
+import { jogarGranada, novasGranadas, passoGranadas } from './weapons/granada'
+import { GRANADA, LUZ } from './weapons/numeros'
 import { novosImpactos, passoImpactos } from './weapons/impacto'
 import { grupoDaArma } from './player/arma'
 import { cortarRecarga, ganharEspectral, gastar, novaMunicao, passoMunicao, recarregar, temTiro } from './weapons/municao'
@@ -143,7 +144,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   const assa = useMemo(() => assadorDe(listaDeBlocos), [listaDeBlocos]), luzAgente = useMemo(() => novaLuzVertice(), []), quadro = useRef(0)
   const acoes = useMemo(() => new Acoes(), [])
   const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []) // a bala e o que ela deixa onde bate
-  const luzes = useMemo(() => novasLuzes(), []) // o tiro carregado da Proteluz (a bola de luz e a explosão)
+  const luzes = useMemo(() => novasLuzes(), []), granadas = useMemo(() => novasGranadas(), []) // a Proteluz: a bola de luz e a explosão; a granada de luz
   const orbes = useMemo(() => novasOrbes(), []) // a energia espectral que cada acerto solta (a munição da besta)
   const est = useRef({
     j: novoJogador(inicio[0], chaoEm(mundo, inicio[0], inicio[2], inicio[1] + 0.3) ?? inicio[1], inicio[2], yaw),
@@ -156,6 +157,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     perfeitaRecarga: 0, // s até a próxima esquiva perfeita valer
     secundaria: ARMAS_DO_COMECO[1] as Arma, // a arma do Q (a principal é a da mão)
     magia: false, principal: ARMAS_DO_COMECO[0] as Arma, // a Proteluz empunhada (troca temporária) e a principal guardada enquanto isso
+    jogar: -1, recargaGranada: 0, // a granada de luz: s até sair da mão (−1 = não está jogando); s até poder jogar outra
     carga: -1, lancar: -1, // o tiro carregado: s segurando (−1 = não está); a força do que sai neste quadro (−1 = nada)
     guarda: -1, quebrada: 0, // a Proteluz: s desde que ergueu a guarda (−1 = não está); s até poder erguer de novo (a guarda caiu)
     hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null, perfeita: 0, parry: 0 }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
@@ -301,7 +303,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   // fase, abre o menu de pausa
   useEffect(() => {
     const el = gl.domElement
-    scene.add(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo)
+    scene.add(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo, granadas.malha)
     acoes.ligar(el)
     const clique = () => { if (document.pointerLockElement !== el) { try { const r = el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* sem trava: segue sem olhar com o mouse */ } } }
     const trava = () => {
@@ -317,7 +319,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     window.addEventListener('keydown', tecla)
     clique() // tenta travar já (o clique no botão Testar conta como gesto do usuário)
     return () => {
-      scene.remove(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo)
+      scene.remove(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo, granadas.malha)
       descartarLamparina(agente) // a luz dela apaga no editor
       acoes.desligar()
       el.removeEventListener('click', clique)
@@ -328,7 +330,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       c.fov = 50; c.updateProjectionMatrix() // o campo de visão do editor
       zerarTempo() // nenhuma pausa ou câmera lenta sobra para a próxima fase
     }
-  }, [gl, scene, agente, sombra, acoes, camera, balas, impactos, orbes, luzes, esc])
+  }, [gl, scene, agente, sombra, acoes, camera, balas, impactos, orbes, luzes, granadas, esc])
 
   const cam = camera as THREE.PerspectiveCamera
   const v = useMemo(() => ({ f: new THREE.Vector3(), r: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3(), alvo: new THREE.Vector3(), vel: new THREE.Vector3(), mao: new THREE.Vector3() }), [])
@@ -432,7 +434,16 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       if (s.magia) { s.magia = false; pegarArma(agente, s.principal) } // larga a Proteluz: volta a principal guardada
       if (nova === agente.arma) return; if (agente.arma) s.secundaria = agente.arma; pegarArma(agente, nova)
     }
-    if (!caido && acoes.trocarArma() && !s.magia) empunhar(s.secundaria)
+    const q = !caido && acoes.trocarArma()
+    if (q && !s.magia) empunhar(s.secundaria)
+    // com a Proteluz na mão, o Q joga a granada de luz (gasta na hora; ela sai da mão no meio do gesto, no fim do quadro)
+    s.recargaGranada -= dt
+    if (q && s.magia && !j.preso && j.esquiva < 0 && s.jogar < 0 && s.recargaGranada <= 0) {
+      if (municao.espectral >= GRANADA.custo) {
+        municao.espectral -= GRANADA.custo; s.jogar = GRANADA.solta; s.recargaGranada = GRANADA.recarga; s.carga = -1
+        arremessar(agente); somDaLuz('granada')
+      } else { s.msg = `Energia espectral insuficiente (a granada precisa de ${GRANADA.custo}).`; s.msgT = 1.8 }
+    }
     if (!caido && naRoda === 'proteluz' && !s.magia) { s.magia = true; if (agente.arma) s.principal = agente.arma; pegarArma(agente, null) }
     if (!caido && naRoda === 'kit') { if (usarKit(vida)) somDoKit(); else { s.msg = vida.kits <= 0 ? 'Sem kits.' : 'A vida está cheia.'; s.msgT = 1.8 } }
     else if (!caido && naRoda && naRoda !== 'kit' && naRoda !== 'proteluz') empunhar(naRoda)
@@ -489,6 +500,19 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       rede?.con.enviar({ t: 'luz', de: v3(v.de), para: v3(v.alvo), k: r2(s.lancar) })
     }
     s.lancar = -1
+    // a granada sai da mão (o braço já no meio do arremesso)
+    if (s.jogar >= 0 && (s.jogar -= dt) <= 0) {
+      s.jogar = -1
+      agente.root.updateMatrixWorld(true); agente.arms[0].hd.localToWorld(v.de.set(0, -0.07, 0.06))
+      const g = jogarGranada(granadas, v.de, v.alvo)
+      rede?.con.enviar({ t: 'granada', de: v3(v.de), v: v3(g.v), id: g.id })
+    }
+    passoGranadas(granadas, dt, mundo, naFase.alvos, luzes, impactos, somDoQuique, (p, id, decidiu) => {
+      somDaGranada(p); tremerDe(p, TREMOR.medio, 0.35)
+      rede?.con.enviar({ t: 'estoura', id, p: v3(p) })
+      if (decidiu) { hud.acerto++; hud.decisivo = hud.acerto }
+      pausar(decidiu ? LUTA.pausa.decisivo : LUTA.pausa.escopeta)
+    })
     passoLuzes(luzes, dt, mundo, naFase.alvos, impactos, (p, acertou, decidiu) => {
       somDaExplosao(p)
       if (acertou) soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y)

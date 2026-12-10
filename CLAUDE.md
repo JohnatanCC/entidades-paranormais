@@ -219,7 +219,7 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            a queda, o kit e os sons das armas no momento da animação), numeros.ts
   weapons/                 tiro.ts (o gatilho e a cadência), clarao.ts (o clarão no cano), municao.ts (as 4 balas e a
                            recarga da escopeta, a sobrecarga da pistola, a munição espectral da besta, o contador simples), bala.ts (a bala: a mira de verdade, o voo, bater e
-                           acertar os alvos; o que a bala atravessa: o Mestre), impacto.ts (as faíscas e a marca), orbes.ts (as orbes de energia espectral que cada acerto solta e o agente absorve), luz.ts (o tiro carregado da Proteluz: a bola de luz e a explosão em área), sons.ts (o Sino da pistola, o Ferro que
+                           acertar os alvos; o que a bala atravessa: o Mestre), impacto.ts (as faíscas e a marca), orbes.ts (as orbes de energia espectral que cada acerto solta e o agente absorve), luz.ts (o tiro carregado da Proteluz: a bola de luz e a explosão em área), granada.ts (a granada de luz: o voo pesado, o quique, o pavio), sons.ts (o Sino da pistola, o Ferro que
                            canta da escopeta, a corda de luz da besta, a recarga, a lamparina, onde a bala bate), numeros.ts
   enemies/<nome>/          um inimigo por pasta (mae/, glutao/, assombrado/, asa-sombria/, devora-almas/): IA, ataques, modelo, números; a Mãe já tem
                            modelo.ts (monta o modelo, a saia e o cabelo com molas), pose.ts (as molas da pose, do

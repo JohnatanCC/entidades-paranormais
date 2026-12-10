@@ -10,7 +10,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import { ARMAS, NA_RODA, type NaMao } from '../player/arma'
 import { AGENTE, KITS } from '../player/numeros'
 import { danoDaLuz, forcaDaCarga } from '../weapons/luz'
-import { LUZ, MUNICAO } from '../weapons/numeros'
+import { GRANADA, LUZ, MUNICAO } from '../weapons/numeros'
 
 import './hud.css'
 
@@ -174,6 +174,7 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
         el.atr.style.strokeDasharray = a === 'escopeta' ? pedacos(BALAS) : a ? arco(C_ARMA, 1) : `0 ${C_ARMA}`
       })
       muda('a2', e.secundaria, (a) => (el.sats[0].innerHTML = a ? svg(a) : '')) // a do Q
+      muda('a2f', e.secundaria === 'granada' && e.espectral < GRANADA.custo, (v) => el.sats[0].parentElement!.classList.toggle('off', v)) // sem energia para a granada: apagada
       // a energia espectral: o medidor azul ao lado, em %
       const en = Math.max(0, Math.min(1, e.espectral / ENERGIA))
       muda('en', Math.round(en * 100), (v) => { el.efl.style.strokeDasharray = `${(C_ENERGIA * v) / 100} ${C_ENERGIA}`; el.eb.textContent = v + '%'; el.energia.classList.toggle('vazia', v < 1) })

@@ -46,6 +46,9 @@ export const PROTELUZ = {
   // primeira = o quanto o pulso sobe e avança em primeira pessoa (para a mão aparecer na tela)
   tiro: { carrega: [-0.12, 0.25, 0.36] as [number, number, number], brilho: 0.34, treme: 0.006, empurra: 0.3, vai: 0.06, solta: 0.38, giro: 0.35,
     primeira: [-0.02, 0.22, 0.12] as [number, number, number] },
+  // a granada de luz (weapons/granada.ts): o braço arma atrás e acima (tras) até `arma` da duração, joga para a frente
+  // (frente) até `vai` e volta; dura = s do gesto todo; giro = quanto o peito gira junto (rad)
+  granada: { tras: [-0.24, 0.52, -0.06] as [number, number, number], frente: [-0.08, 0.44, 0.42] as [number, number, number], dura: 0.45, arma: 0.3, vai: 0.55, giro: 0.5 },
   gema: { parada: 0.35, guarda: 0.8, conjura: 1.2, onda: 2.2 }, // o brilho da gema: guardada, na guarda, empunhada e no instante da onda
 }
 

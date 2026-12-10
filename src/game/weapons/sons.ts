@@ -183,6 +183,32 @@ export const explodeLuz: Tocar = (s, t, d) => {
 /** A explosão da bola em p. */
 export function somDaExplosao(p: THREE.Vector3) { somEm(p, explodeLuz, 3, 1) }
 
+// ---------- a Proteluz: a granada de luz (10/dez) ----------
+/** Jogou: o braço cortando o ar e a luz zumbindo na mão. */
+export const jogaGranada: Tocar = (s, t, d) => {
+  ruido(s, { t, dur: 0.22, a: 0.03, r: 0.1, f: 900, f2: 2600, q: 0.8, gain: 0.09, dest: d })
+  tom(s, { t, f: 520, f2: 780, dur: 0.2, a: 0.01, r: 0.12, gain: 0.025, tipo: 'triangle', dest: d })
+  return 0.35
+}
+/** Quicou: o baque pesado e um tinido curto de vidro. */
+export const quicaGranada: Tocar = (s, t, d) => {
+  d = ganho(s, d, 2)
+  pancada(s, t, 120, 0.25, d)
+  tom(s, { t, f: 1700 + R() * 300, dur: 0.01, a: 0.002, r: 0.12, gain: 0.025, dest: d })
+  return 0.3
+}
+/** A granada explodindo: a explosão de luz com mais corpo (o baque mais fundo e mais longo). */
+export const explodeGranada: Tocar = (s, t, d) => {
+  explodeLuz(s, t, d)
+  d = ganho(s, d, 2.2)
+  tom(s, { t, f: 60, f2: 30, dur: 0.5, a: 0.005, r: 0.45, gain: 0.35, lp: 160, dest: d })
+  ruido(s, { t: t + 0.03, dur: 0.6, a: 0.01, r: 0.4, f: 1200, f2: 300, q: 0.6, gain: 0.1, dest: d })
+  return 1.2
+}
+/** A granada quicou em p (força em m/s) e a granada explodiu em p. */
+export function somDoQuique(p: THREE.Vector3, forca: number) { somEm(p, quicaGranada, 3, Math.min(1, forca / 6)) }
+export function somDaGranada(p: THREE.Vector3) { somEm(p, explodeGranada, 4, 1) }
+
 /** As partes, para as provas medirem (provas.sonsArmas). */
 export const PARTES_ARMAS: Parte[] = [
   ['Pistola: tiro', tiroPistola], ['Pistola: superaquece', superaquece], ['Pistola: esfriou', esfriou],
@@ -191,5 +217,6 @@ export const PARTES_ARMAS: Parte[] = [
   ['Besta: tiro', tiroBesta], ['Besta: armou', armaBesta],
   ['Orbe: absorvida', absorveOrbe],
   ['Proteluz: carregando', cargaLuz], ['Proteluz: pronta', luzPronta], ['Proteluz: solta', soltaLuz], ['Proteluz: explosão', explodeLuz],
+  ['Granada: joga', jogaGranada], ['Granada: quica', quicaGranada], ['Granada: explosão', explodeGranada],
   ['Bala: brasa', bateBrasa], ['Bala: ferro', bateFerro], ['Bala: luz', bateLuz], ['Bala: no demônio', acerta],
 ]

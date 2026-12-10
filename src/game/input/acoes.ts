@@ -2,7 +2,7 @@
 // (celular) entram depois sem mexer no agente. Por enquanto, teclado e mouse:
 //   WASD / setas = mover · Shift = correr · Espaço = esquivar · E = interagir (portas) · Q = a principal e a secundária
 //   a rodinha do mouse (apertar) = a roda de armas (o Tab também) · R = recarregar
-//   F = kit médico · C = erguer e baixar a lamparina · X segurado = defender com a Proteluz (com ela na mão: o direito defende e o esquerdo segurado carrega o tiro de luz) · mouse (com o cursor travado) = olhar
+//   F = kit médico · C = erguer e baixar a lamparina · X segurado = defender com a Proteluz (com ela na mão: o direito defende, o esquerdo segurado carrega o tiro de luz e o Q joga a granada) · mouse (com o cursor travado) = olhar
 //   botão direito = mirar · botão esquerdo = atirar (só com o cursor travado: sem ele, o esquerdo arrasta para olhar)
 // a roda de armas: o ponteiro vai até `raio` px do meio; a menos de `meio` px, não aponta nenhuma fatia; soltar a rodinha
 // antes de `toque` s sem apontar nada deixa a roda aberta (um toque rápido: escolhe com um clique)

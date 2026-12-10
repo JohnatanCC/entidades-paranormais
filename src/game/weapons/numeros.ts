@@ -51,6 +51,14 @@ export const ORBE = { vale: 0.5, vida: 15, ima: 2.4, pega: 0.5, espera: 0.35, ve
 // explosão fica no ar e o tamanho dela (m)
 export const LUZ = { minimo: 0.8, maximo: 1.4, dano: 35, danoMax: 55, area: 10, raio: 2.2, vel: 18, velMax: 52, tam: 0.14, tamMax: 0.24, custo: 3, cor: '#7fd8ff', explosao: { dura: 0.4, tam: 1.8 } }
 
+// A granada de luz da Proteluz (weapons/granada.ts; 10/dez, a pedido): o Q com ela na mão. custo = a energia espectral;
+// dano em todos até raio m; sai da mão a vel m/s na direção da mira, mais sobe m/s para cima, e cai pesada (peso, m/s²:
+// a gravidade dela, bem mais que a do mundo: é para usar de perto). No chão quica (quica = quanto da velocidade volta;
+// atrito = quanto do deslize fica) e explode `espera` s depois de cair, ou na hora ao tocar um inimigo; vida = s até
+// explodir de qualquer jeito. tam = o tamanho (m); recarga = s até poder jogar outra; solta = s do Q até sair da mão (o
+// braço armando); explosao = o tamanho da explosão (1 = a do tiro carregado)
+export const GRANADA = { custo: 15, dano: 50, raio: 3, vel: 9, sobe: 3.5, peso: 24, quica: 0.32, atrito: 0.55, espera: 1.5, vida: 6, tam: 0.11, recarga: 0.7, solta: 0.19, explosao: 1.7 }
+
 // O que a bala deixa onde bate (weapons/impacto.ts): as faíscas (quantas, quanto vivem, a velocidade) e a marca
 // queimada na parede ou no chão (quanto fica, o tamanho, m)
 export const IMPACTO = { faiscas: 6, vida: 0.3, vel: 3.5, marca: { fica: 8, tam: 0.16 } }

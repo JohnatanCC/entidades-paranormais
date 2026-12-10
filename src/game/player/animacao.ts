@@ -239,7 +239,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   if (noLado > 0.5 && !forca[1]) forca[1] = 'aberta' // a mão espalmada no lado
   if (naPorta > 0.4) forca[1] = 'aberta' // a mão espalmada na porta
   if (naGuarda > 0.4) forca[1] = 'punho' // na guarda, o punho fechado
-  if (naMagia > 0.4) forca[0] = (e.carga ?? -1) >= 0 ? 'aberta' : 'punho' // conjurando, o punho fechado; carregando, a mão abre
+  if (naMagia > 0.4) forca[0] = (e.carga ?? -1) >= 0 || (a.proteluz?.joga ?? -1) >= 0 ? 'aberta' : 'punho' // conjurando, o punho fechado; carregando ou jogando a granada, a mão abre
   if (q >= 0) forca[1] = undefined // caído: a mão livre solta (a da arma continua nela)
   if (e.mao) animarMaos(a, e.mao, 1, dt, m.tempo, forca)
   else animarMaos(a, 'punho', rolando ? 1 : 0.6 * run * Math.min(1, amp), dt, m.tempo, forca)

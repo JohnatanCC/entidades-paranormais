@@ -17,10 +17,10 @@ import { PROTELUZ } from './numeros'
  *  a guarda está erguida (0..1); conjura = o quanto a mão direita está pronta para conjurar (0..1); aura = o brilho azul
  *  em volta do bracelete da direita (empunhada) e t o relógio do pulso dele; reta = o giro da mão direita em repouso (reta
  *  com o antebraço); luz = a luz juntando na mão direita (o tiro carregado), carga = o quanto (0..1) e solta = s desde que
- *  soltou (−1 = não); prim = o quanto está em primeira pessoa (0..1); onda = o anel e a bolha, e s desde que a onda saiu (−1 = nenhuma). */
+ *  soltou (−1 = não); joga = s desde que começou a jogar a granada (−1 = não); prim = o quanto está em primeira pessoa (0..1); onda = o anel e a bolha, e s desde que a onda saiu (−1 = nenhuma). */
 export interface Proteluz {
   pulsos: THREE.Object3D[]; gema: THREE.MeshBasicMaterial | null; guarda: number; conjura: number
-  aura: THREE.Sprite; t: number; reta: THREE.Quaternion; luz: THREE.Sprite; carga: number; solta: number; prim: number
+  aura: THREE.Sprite; t: number; reta: THREE.Quaternion; luz: THREE.Sprite; carga: number; solta: number; prim: number; joga: number
   anel: THREE.Mesh; bolha: THREE.Mesh; onda: number
 }
 
@@ -65,13 +65,15 @@ export function montarProteluz(a: Agente): Proteluz {
   // a luz do tiro carregado: na palma direita, só enquanto carrega
   const luzMao = new THREE.Sprite((aura.material as THREE.SpriteMaterial).clone())
   luzMao.visible = false; luzMao.renderOrder = 6; luzMao.position.copy(NA_MAO).y -= 0.03; a.arms[0].hd.add(luzMao)
-  const P: Proteluz = { pulsos, gema, guarda: 0, conjura: 0, aura, t: 0, reta: a.arms[0].hd.quaternion.clone(), luz: luzMao, carga: 0, solta: -1, prim: 0, anel, bolha, onda: -1 }
+  const P: Proteluz = { pulsos, gema, guarda: 0, conjura: 0, aura, t: 0, reta: a.arms[0].hd.quaternion.clone(), luz: luzMao, carga: 0, solta: -1, prim: 0, joga: -1, anel, bolha, onda: -1 }
   a.proteluz = P
   return P
 }
 
 /** O parry perfeito: a onda sai do agente. */
 export function soltarOnda(a: Agente) { if (a.proteluz) a.proteluz.onda = 0 }
+/** A granada de luz: o braço arma e joga (a granada sai no meio do gesto: GRANADA.solta). */
+export function arremessar(a: Agente) { if (a.proteluz) a.proteluz.joga = 0 }
 /** O tiro carregado saiu: o punho empurra (e a luz da mão apaga). */
 export function soltarLuz(a: Agente) { if (a.proteluz) { a.proteluz.solta = 0; a.proteluz.carga = 0 } }
 
@@ -94,6 +96,7 @@ export function erguerGuarda(a: Agente, quer: boolean, solto: number, dt: number
 
 // a mão direita conjurando: o pulso na frente (pega) e a mão reta com o antebraço (o giro de repouso, sem dobrar)
 const PEGA_C = new THREE.Vector3(...PROTELUZ.conjura.pega), POLO_C = new THREE.Vector3(...PROTELUZ.conjura.polo)
+const TRAS = new THREE.Vector3(...PROTELUZ.granada.tras), FRENTE = new THREE.Vector3(...PROTELUZ.granada.frente), _j = new THREE.Vector3()
 const CARREGA = new THREE.Vector3(...PROTELUZ.tiro.carrega), NA_PRIMEIRA = new THREE.Vector3(...PROTELUZ.tiro.primeira), _pega = new THREE.Vector3()
 const sm = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
 
@@ -116,8 +119,20 @@ export function erguerConjuro(a: Agente, quer: boolean, carga: number, primeira:
   const tr = T.treme * Math.max(0, P.carga - 0.8) * 5
   if (tr > 0) _pega.x += (Math.random() - 0.5) * tr, _pega.y += (Math.random() - 0.5) * tr
   _pega.z += T.empurra * em; _pega.x += 0.08 * em // o soco vai para o meio, na linha da mira
+  // jogando a granada: arma atrás e acima, joga para a frente e volta (por cima do resto)
+  const J = PROTELUZ.granada
+  let giro = T.giro * em
+  if (P.joga >= 0 && (P.joga += dt) > J.dura) P.joga = -1
+  if (P.joga >= 0) {
+    const u = P.joga / J.dura
+    if (u < J.arma) _j.lerpVectors(PEGA_C, TRAS, sm(u / J.arma))
+    else if (u < J.vai) _j.lerpVectors(TRAS, FRENTE, sm((u - J.arma) / (J.vai - J.arma)))
+    else _j.lerpVectors(FRENTE, PEGA_C, sm((u - J.vai) / (1 - J.vai)))
+    _pega.copy(_j).addScaledVector(NA_PRIMEIRA, P.prim)
+    giro = J.giro * (u < J.arma ? -sm(u / J.arma) : u < J.vai ? -1 + 2 * sm((u - J.arma) / (J.vai - J.arma)) : 1 - sm((u - J.vai) / (1 - J.vai)))
+  }
   if (k > 0.001) {
-    a.chest.rotation.y += T.giro * em * k // o ombro direito acompanha o soco
+    a.chest.rotation.y += giro * k // o ombro direito acompanha o soco e o arremesso
     const b = a.arms[0]; alcancar(b, _pega, POLO_C, k); b.hd.quaternion.slerp(P.reta, k)
   }
   return k
