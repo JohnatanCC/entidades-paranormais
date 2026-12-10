@@ -143,7 +143,7 @@ export function wallGeometries(chunks: Chunk[], maxLevel: number): Map<string, T
 
     // o batente: nas pontas do vão (onde o pedaço vizinho não é da mesma abertura), a madeira por dentro da espessura
     const op = aberturas.get(k(L, ax, w.x, w.z))
-    if (op) {
+    if (op && op.door !== 'rachada') { // (a rachada não tem batente: as bordas quebradas vêm do modelo)
       const [h0, h1] = buraco(op)
       const viz = (d: number) => aberturas.get(ax === 'x' ? k(L, 'x', w.x + d, w.z) : k(L, 'z', w.x, w.z + d)) === op
       if (!viz(-1)) quad(buf(BATENTE), [P(s, -T2, h0), P(s, T2, h0), P(s, T2, h1), P(s, -T2, h1)], nAo(1), [[0, h0], [1, h0], [1, h1], [0, h1]])

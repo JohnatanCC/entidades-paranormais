@@ -46,8 +46,10 @@ export interface FloorTile {
   bottom: string
 }
 
-// as três últimas: a instalação da C.R.O.S. (18/nov); a do elevador é a pantográfica, que dobra para o lado em vez de girar
-export type DoorKind = 'comum' | 'dupla' | 'grande' | 'vao' | 'instalacao' | 'contencao' | 'elevador'
+// instalacao, contencao e elevador: a instalação da C.R.O.S. (18/nov); a do elevador é a pantográfica, que dobra para o
+// lado em vez de girar. rachada (10/dez): a parede rachada com o brilho azul nas fendas, que quebra com tiros e deixa o
+// buraco com as bordas rachadas (game/entidades/Rachadas.tsx); "aberta" = quebrada
+export type DoorKind = 'comum' | 'dupla' | 'grande' | 'vao' | 'instalacao' | 'contencao' | 'elevador' | 'rachada'
 export type WindowKind = 'normal' | 'grande' | 'instalacao' // a da instalação: a de observação, de aço e sem vidro (18/nov)
 
 /** Uma porta ou janela num pedaço de parede (a largura conta em pedaços de 1 m a partir dele, no mesmo eixo). */

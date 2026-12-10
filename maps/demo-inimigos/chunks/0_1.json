@@ -865,6 +865,66 @@
    "b": {
     "tex": "marmore"
    }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 16,
+   "axis": "z",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 17,
+   "axis": "z",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 18,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 18,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 18,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
   }
  ],
  "floors": [
@@ -2882,6 +2942,90 @@
    "x": 15,
    "z": 27,
    "top": "forro-escuro",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 1,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 1,
+   "z": 17,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 2,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 2,
+   "z": 17,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 3,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 3,
+   "z": 17,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 17,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 17,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 16,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 17,
+   "top": "taco-madeira",
    "bottom": "forro-madeira"
   }
  ],

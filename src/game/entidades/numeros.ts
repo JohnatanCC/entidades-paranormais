@@ -67,3 +67,8 @@ export const DOIS = { vida: 1.5, retrato: 15, troca: 0.5 }
 // mínimo e o máximo: o chamariz de que ele quebra); treme = o tranco ao levar um tiro (s); estouro = quantos pedaços
 // voam; poca = a poça de ectoplasma que fica (m de raio; s abrindo, parada e secando)
 export const ENTULHO = { vida: 50, raio: 0.5, caixa: [0.5, 1.05, 0.5], chance: 0.5, asa: 0.4, pulso: { ritmo: 3.2, min: 0.55, max: 1.6 }, treme: 0.18, estouro: 60, poca: { raio: 1.15, cresce: 0.25, fica: 4, seca: 2 } }
+// a parede rachada (Rachadas.tsx; uma porta do tipo 'rachada' no mapa, pela ferramenta de aberturas): vida = quanto
+// aguenta (cada acerto solta energia, como num inimigo); caixa = as meias medidas onde a bala acerta (m: ao longo da
+// parede, a meia altura do vão, atravessando); pulso = o brilho das fendas, que pulsa do quase apagado ao forte (ritmo em
+// rad/s, o mínimo e o máximo; o forte dura pouco: o chamariz); estouro = quantos pedaços voam ao quebrar
+export const RACHADA = { vida: 50, caixa: [0.5, 1.05, 0.2], pulso: { ritmo: 3, min: 0.12, max: 1.8 }, estouro: 70 }

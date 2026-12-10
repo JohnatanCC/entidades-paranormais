@@ -3,7 +3,9 @@
 //   porta: as guarnições dos dois lados e as folhas (as pastas folha_1 e folha_2 do modelo), fechadas ou abertas para o
 //          lado escolhido; trancada ganha um cadeado vermelho (só no editor, para você ver); no Testar, as folhas seguem
 //          o estado vivo das portas (game/world/portas.ts): abrem e fecham girando; a do elevador é pantográfica: a
-//          folha dobra para o começo do vão (encolhe em u), como uma sanfona;
+//          folha dobra para o começo do vão (encolhe em u), como uma sanfona; a parede rachada: as fendas azuis pulsam
+//          (o chamariz de que quebra) e, quebrada no jogo ("aberta", game/entidades/Rachadas.tsx), a tampa some e
+//          ficam as bordas;
 //   janela: as guarnições, o parapeito, o vidro e os caixilhos, e o luar 2D (Luar.tsx), calculado aqui pelas medidas do tipo.
 // Cada abertura é desenhada no seu próprio referencial: u ao longo da parede, y para cima, z atravessando.
 import { useEffect, useMemo } from 'react'
@@ -18,6 +20,7 @@ import { abertura3d } from '../render/objetos3d'
 import { buraco } from './wallMesh'
 import { tipoDaJanela } from './FerramentaAberturas'
 import { Luar } from './Luar'
+import { RACHADA } from '../game/entidades/numeros'
 
 const ABERTA = 1.4 // quanto a folha aberta gira (rad, ~80°)
 const DOBRA = 0.84 // a porta do elevador aberta: quanto a sanfona encolhe (sobra 16% da largura, junto da coluna)
@@ -45,6 +48,13 @@ function Abertura({ o, viva, assa }: { o: Opening; viva?: PortaViva; assa: Assad
   // abertura3d na lista: salvar o .bbmodel recarrega o módulo e a cópia é feita de novo
   const obj = useMemo(() => (tipo ? abertura3d(tipo) : null), [tipo, abertura3d])
   const folhas = useMemo(() => (obj ? [obj.getObjectByName('folha_1'), obj.getObjectByName('folha_2')] : []), [obj])
+  // a parede rachada: a tampa (some quebrada) e o brilho das fendas (um material só para todas: pulsam juntas)
+  const rachada = useMemo(() => {
+    if (!obj || o.door !== 'rachada') return null
+    const luz: THREE.MeshBasicMaterial[] = []
+    obj.traverse((x) => { if (x.name === '#luz') luz.push((x as THREE.Mesh).material as THREE.MeshBasicMaterial) })
+    return { tampa: obj.getObjectByName('tampa') ?? null, luz }
+  }, [obj, o.door])
   // a luz assada do lugar: a média das amostras dos dois lados da parede (a porta é uma peça só para os dois cômodos)
   useEffect(() => {
     if (!obj) return
@@ -66,6 +76,13 @@ function Abertura({ o, viva, assa }: { o: Opening; viva?: PortaViva; assa: Assad
   }
   useEffect(() => { if (!viva) girar((o.estado ?? 'fechada') === 'aberta' ? ABERTA : 0, o.lado ?? 'b') }, [folhas, o.estado, o.lado, viva])
   useFrame(() => {
+    if (rachada) {
+      // pulsa: quase apagada, acende forte e apaga de novo (ao quadrado: o forte é um instante, não o tempo todo)
+      const U = RACHADA.pulso, onda = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * U.ritmo), k = U.min + (U.max - U.min) * onda * onda
+      for (const m of rachada.luz) m.color.setScalar(k)
+      if (rachada.tampa) rachada.tampa.visible = !viva?.aberta
+      return
+    }
     if (!viva) return
     const e = viva.ang * viva.ang * (3 - 2 * viva.ang) // suave no começo e no fim do giro
     girar(ABERTA * e, viva.lado)

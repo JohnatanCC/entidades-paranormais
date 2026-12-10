@@ -865,6 +865,66 @@
    "b": {
     "tex": "marmore"
    }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 14,
+   "axis": "z",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 15,
+   "axis": "z",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 14,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 14,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 14,
+   "axis": "x",
+   "a": {
+    "tex": "reboco-creme"
+   },
+   "b": {
+    "tex": "reboco-creme"
+   }
   }
  ],
  "floors": [
@@ -2883,6 +2943,90 @@
    "z": 15,
    "top": "forro-escuro",
    "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 1,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 1,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 2,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 2,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 3,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 1,
+   "x": 3,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 1,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 2,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 14,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
+  },
+  {
+   "level": 0,
+   "x": 3,
+   "z": 15,
+   "top": "taco-madeira",
+   "bottom": "forro-madeira"
   }
  ],
  "openings": [
@@ -2911,6 +3055,16 @@
    "light2d": true,
    "luarAndares": 2,
    "lado": "b"
+  },
+  {
+   "id": "rachada-1",
+   "level": 0,
+   "x": 4,
+   "z": 15,
+   "axis": "z",
+   "width": 1,
+   "kind": "porta",
+   "door": "rachada"
   }
  ],
  "stairs": [],

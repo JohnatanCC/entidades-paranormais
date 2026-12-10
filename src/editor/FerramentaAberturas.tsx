@@ -8,7 +8,7 @@ import { LEVEL_H, type DoorKind, type Opening, type WindowKind } from '../maps/t
 import { aberturaNo, aberturas, ladoDeDentro, ladoVisto, ondeCabe, paredeNoRaio, pedacosDe, type Lado, type MapDoc, type Seg } from './doc'
 import { ESPESSURA, buraco } from './wallMesh'
 
-export type TipoAbertura = 'comum' | 'dupla' | 'grande' | 'vao' | 'instalacao' | 'contencao' | 'elevador' | 'janela' | 'janela-grande' | 'janela-instalacao'
+export type TipoAbertura = 'comum' | 'dupla' | 'grande' | 'vao' | 'instalacao' | 'contencao' | 'elevador' | 'rachada' | 'janela' | 'janela-grande' | 'janela-instalacao'
 
 export const TIPOS: Record<TipoAbertura, { nome: string; kind: 'porta' | 'janela'; door?: DoorKind; window?: WindowKind; width: number }> = {
   comum: { nome: 'Porta comum', kind: 'porta', door: 'comum', width: 1 },
@@ -18,6 +18,7 @@ export const TIPOS: Record<TipoAbertura, { nome: string; kind: 'porta' | 'janela
   instalacao: { nome: 'Porta da instalação', kind: 'porta', door: 'instalacao', width: 1 },
   contencao: { nome: 'Porta de contenção', kind: 'porta', door: 'contencao', width: 3 },
   elevador: { nome: 'Porta do elevador', kind: 'porta', door: 'elevador', width: 2 },
+  rachada: { nome: 'Parede rachada (quebra com tiros)', kind: 'porta', door: 'rachada', width: 1 },
   janela: { nome: 'Janela', kind: 'janela', window: 'normal', width: 1 },
   'janela-grande': { nome: 'Janela grande', kind: 'janela', window: 'grande', width: 2 },
   'janela-instalacao': { nome: 'Janela da instalação', kind: 'janela', window: 'instalacao', width: 1 },
@@ -32,7 +33,7 @@ export function aberturaNova(tipo: TipoAbertura, s: Seg, inicio: { x: number; z:
   const t = TIPOS[tipo], width = tipo === 'vao' ? larguraVao : t.width
   const base = { level: s.level, axis: s.axis, x: inicio.x, z: inicio.z, width, kind: t.kind }
   return t.kind === 'porta'
-    ? { ...base, door: t.door, ...(t.door === 'vao' ? {} : { estado: 'fechada' as const, lado }) }
+    ? { ...base, door: t.door, ...(t.door === 'vao' || t.door === 'rachada' ? {} : { estado: 'fechada' as const, lado }) }
     : { ...base, window: t.window, light2d: t.window !== 'instalacao', lado } // a da instalação é interna: sem luar
 }
 

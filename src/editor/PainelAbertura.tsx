@@ -13,7 +13,8 @@ export function PainelAbertura({ o, onMudar, onApagar }: Props) {
   return (
     <div className="propriedades sem-borda">
       <div className="nota">{o.id} · {o.width} m</div>
-      {o.kind === 'porta' && o.door !== 'vao' && <>
+      {o.door === 'rachada' && <div className="nota">Quebra com tiros (50 de vida) e solta energia espectral; quebrada, o buraco fica aberto com as bordas rachadas.</div>}
+      {o.kind === 'porta' && o.door !== 'vao' && o.door !== 'rachada' && <>
         <span className="rotulo">Começa</span>
         <div className="opcoes">
           {ESTADOS.map(([v, n]) => <button key={v} aria-pressed={(o.estado ?? 'fechada') === v} onClick={() => onMudar({ estado: v })}>{n}</button>)}

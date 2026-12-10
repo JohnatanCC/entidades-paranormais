@@ -56,9 +56,13 @@ caixas de espectrais.
    Quebrado, estoura em pedaços, deixa uma poça de ectoplasma por uns 6 s e, com 50% de chance, solta um espectral fraco
    (a Sombra ou, em 40% dessas vezes, a Asa). A dois, o host decide. Seis no salão. `game/entidades/Entulhos.tsx`, os
    números em `game/entidades/numeros.ts` (ENTULHO).
-5. A parede rachada (a próxima): uma abertura nova, como a porta, com as bordas rachadas e o brilho azul nas fendas; com
-   50 de vida, quebra, solta energia e o buraco fica aberto com as bordas rachadas. No editor, pela ferramenta de
-   aberturas.
+5. ~~A parede rachada~~ (feita em 10/dez, a pedido): uma porta do tipo 'rachada' (1 m, o vão de uma porta), posta pela
+   ferramenta de aberturas do criador de mapas. Placas de reboco tampam o vão, com uma teia de fendas azuis saindo de um ponto de
+   impacto e continuando pela parede; o brilho pulsa do quase apagado ao forte (o chamariz). Segura como uma porta fechada (o E não abre), tem 50 de vida e leva
+   tiro de qualquer arma (cada acerto solta energia). Quebrada, a tampa some e ficam as bordas quebradas com as
+   rachaduras brilhando; a colisão sai, os pedaços voam e a tela treme. A dois, o host decide e avisa como a porta aberta.
+   Duas no salão, cada uma levando a uma salinha. `game/entidades/Rachadas.tsx`, o modelo em
+   `modelos/aberturas/porta-rachada.bbmodel` (as pastas tampa e borda), os números em RACHADA.
 
 O que pode vir depois (ninguém pediu ainda): os três fantasmas grandes na aba Entidades do criador de mapas; mais de um
 Asa do terror ao mesmo tempo (a bola de luz da carga é uma só para todos).

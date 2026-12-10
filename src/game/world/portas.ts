@@ -48,7 +48,7 @@ export function portaPerto(m: Mundo, x: number, y: number, z: number, yaws: numb
   const andar = andarDe(y)
   let melhor: Opening | null = null, dMelhor = Infinity
   for (const o of m.portas) {
-    if (o.level !== andar) continue
+    if (o.level !== andar || o.door === 'rachada') continue // (a parede rachada não abre com E: quebra com tiros)
     const { qx, qz, d } = maisPerto(o, x, z)
     if (d > PORTA.alcance || d >= dMelhor) continue
     const frente = d < 0.6 || yaws.some((a) => (Math.sin(a) * (qx - x) + Math.cos(a) * (qz - z)) / Math.max(d, 1e-6) > 0.35)
