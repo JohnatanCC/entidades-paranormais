@@ -93,7 +93,7 @@ export function EspectraisCopia({ fase, rede }: { fase: AgenteNaFase; rede: Rede
       ...m, id, alvos: caixas.map(caixa), para: p.clone(), yaw, escala: m.a.root.scale.x, vel: 0, antes: p.clone(), chao,
       fraco: false, forca: -1, sinal: tipo === 'd' || tipo === 'm' || tipo === 't' ? novoSinal() : null, visto: 0, morto: -1,
     }
-    for (const x of c.alvos) x.acerta = (dano, _p, dir) => con.enviar({ t: 'acertoE', i: id, dano, d: v3(dir) })
+    for (const x of c.alvos) { x.acerta = (dano, _p, dir) => con.enviar({ t: 'acertoE', i: id, dano, d: v3(dir) }); x.dono = c }
     grupo.add(c.a.root); if (c.sinal) grupo.add(c.sinal.grupo)
     fase.alvos.push(...c.alvos)
     copias.current.set(id, c)

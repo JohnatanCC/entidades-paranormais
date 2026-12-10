@@ -2,14 +2,15 @@
 //   embaixo à esquerda, o anel da vida (em %, a linha do ECG e o estado: bem, cuidado, perigo) com o fôlego por dentro,
 //   e o selo dos kits (zerado, o anel do tempo até o próximo); embaixo à direita, o mostrador da arma (a silhueta, o
 //   anel do calor da pistola, as 4 balas da escopeta ou a energia da Proteluz; a secundária em cima: a do Q, ou a granada
-//   de luz com a Proteluz na mão; ao lado, o medidor azul da energia espectral, em %) e o nome; no meio, a roda de armas (a rodinha do mouse, do laboratório) enquanto está aberta;
+//   de luz com a Proteluz na mão; ao lado, o medidor azul da energia espectral, em %) e o nome; no meio, com a Proteluz mirando, a mira circular da carga; no meio, a roda de armas (a rodinha do mouse, do laboratório) enquanto está aberta;
 //   em cima, as barras de vida do chefe (quando tem).
 // Leve: o desenho é feito uma vez; a cada quadro o jogo chama atualizar() e só muda no documento o que mudou.
 // Fica para depois: as legendas (quando houver falas) e os avisos de controle.
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { ARMAS, NA_RODA, type NaMao } from '../player/arma'
 import { AGENTE, KITS } from '../player/numeros'
-import { MUNICAO } from '../weapons/numeros'
+import { danoDaLuz, forcaDaCarga } from '../weapons/luz'
+import { LUZ, MUNICAO } from '../weapons/numeros'
 
 import './hud.css'
 
@@ -23,6 +24,8 @@ export interface EstadoHud {
   calor: number; travada: number // a pistola: 0..1 e s que ainda fica travada
   balas: number; recarregando: boolean // a escopeta
   espectral: number // a energia espectral (até MUNICAO.espectral.max)
+  carga: number // o tiro carregado da Proteluz: 0..1 (a carga cheia, LUZ.maximo); −1 = não está carregando
+  mira: boolean // mirando (ou carregando): com a Proteluz na mão, a mira circular que enche com a carga
   calmo: boolean // explorando, sem nada acontecendo: o HUD some (a tela limpa dá mais medo)
   // contadores (o HUD acende quando mudam): os acertos da bala; o último que decidiu (estourou ou deixou fraco); as
   // esquivas perfeitas
@@ -31,7 +34,7 @@ export interface EstadoHud {
 }
 /** s que o HUD ainda fica na tela depois de mirar, atirar, recarregar, levar um golpe, curar ou trocar de arma. */
 export const HUD_FICA = 4
-export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, secundaria: null, roda: false, aponta: -1, ponteiro: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0 })
+export const novoEstadoHud = (): EstadoHud => ({ calmo: false, acerto: 0, decisivo: 0, perfeita: 0, parry: 0, vida: 1, folego: 1, folegoTravado: false, kits: 0, novoKit: 0, arma: null, secundaria: null, roda: false, aponta: -1, ponteiro: null, calor: 0, travada: 0, balas: 0, recarregando: false, espectral: 0, carga: -1, mira: false })
 
 /** O chefe em cima: o nome e cada barra de vida (0..1, da esquerda; a da direita esvazia primeiro). */
 export interface ChefeHud { nome: string; barras: number[] }
@@ -52,6 +55,8 @@ const ENERGIA = MUNICAO.espectral.max
 
 // os anéis: 3/4 de volta (começa embaixo à esquerda)
 const C_ENERGIA = 2 * Math.PI * 40, C_VIDA = 2 * Math.PI * 84, C_FOLEGO = 2 * Math.PI * 69, C_ARMA = 2 * Math.PI * 86, C_KIT = 2 * Math.PI * 36
+// a mira circular da Proteluz: a volta inteira é a carga cheia; o risco marca onde ela já sai (LUZ.minimo)
+const C_MIRA = 2 * Math.PI * 15, PRONTA = LUZ.minimo / LUZ.maximo
 const arco = (C: number, f: number) => `${C * 0.75 * f} ${C}`
 const BALAS = MUNICAO.escopeta.balas, VAO = 10 // a escopeta: o anel em 4 pedaços
 const pedaco = (C_ARMA * 0.75 - VAO * (BALAS - 1)) / BALAS
@@ -81,6 +86,7 @@ const DESENHO = `
   <div class="sat s1"><div class="ic"></div><i>Q</i></div>
   <div class="sat energia"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="40"/><circle class="fl" cx="50" cy="50" r="40"/></svg><b></b></div></div>
 <div class="hud-nome"></div>
+<div class="hud-mira"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="15"/><circle class="fl" cx="20" cy="20" r="15"/><line class="pr" x1="20" y1="2" x2="20" y2="8" transform="rotate(${(PRONTA * 360).toFixed(1)} 20 20)"/></svg></div>
 <div class="hud-acerto"><i></i><i></i><i></i><i></i></div>
 <div class="hud-perfeita">esquiva perfeita</div>
 <div class="hud-perfeita hud-parry">parry perfeito</div>
@@ -103,7 +109,7 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       vida: q('.hud-vida'), vfl: q<SVGElement>('.hud-vida .fl'), vsf: q<SVGElement>('.hud-vida .sfl'), vst: q<SVGElement>('.hud-vida .str'), vb: q('.hud-vida b'), vs: q('.hud-vida span'),
       kit: q('.hud-kit'), kb: q('.hud-kit b'), ks: q('.hud-kit span'), kfl: q<SVGElement>('.hud-kit .rg .fl'),
       arma: q('.hud-arma'), atr: q<SVGElement>('.hud-arma .tr'), afl: q<SVGElement>('.hud-arma .fl'), aic: q('.hud-arma > .ic'), aem: q('.hud-arma > em'),
-      sats: [q('.hud-arma .s1 .ic')], energia: q('.hud-arma .energia'), efl: q<SVGElement>('.hud-arma .energia .fl'), eb: q('.hud-arma .energia b'), roda: q('.hud-roda'), rsec: [...r.querySelectorAll<SVGGElement>('.hud-roda .sec')], rga: [...r.querySelectorAll<SVGCircleElement>('.hud-roda .ga')], rptr: q<SVGCircleElement>('.hud-roda .ptr'), rb: q('.hud-roda .lbl b'), rs: q('.hud-roda .lbl span'), re: q('.hud-roda .lbl em'), nome: q('.hud-nome'), acerto: q('.hud-acerto'), perfeita: q('.hud-perfeita:not(.hud-parry)'), parry: q('.hud-parry'),
+      sats: [q('.hud-arma .s1 .ic')], energia: q('.hud-arma .energia'), efl: q<SVGElement>('.hud-arma .energia .fl'), eb: q('.hud-arma .energia b'), roda: q('.hud-roda'), rsec: [...r.querySelectorAll<SVGGElement>('.hud-roda .sec')], rga: [...r.querySelectorAll<SVGCircleElement>('.hud-roda .ga')], rptr: q<SVGCircleElement>('.hud-roda .ptr'), rb: q('.hud-roda .lbl b'), rs: q('.hud-roda .lbl span'), re: q('.hud-roda .lbl em'), nome: q('.hud-nome'), mira: q('.hud-mira'), mfl: q<SVGElement>('.hud-mira .fl'), acerto: q('.hud-acerto'), perfeita: q('.hud-perfeita:not(.hud-parry)'), parry: q('.hud-parry'),
     }
     const visto: Record<string, unknown> = {} // só mexe no documento quando muda
     const muda = <T,>(k: string, v: T, f: (v: T) => void) => { if (visto[k] !== v) { visto[k] = v; f(v) } }
@@ -172,6 +178,10 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       const en = Math.max(0, Math.min(1, e.espectral / ENERGIA))
       muda('en', Math.round(en * 100), (v) => { el.efl.style.strokeDasharray = `${(C_ENERGIA * v) / 100} ${C_ENERGIA}`; el.eb.textContent = v + '%'; el.energia.classList.toggle('vazia', v < 1) })
       roda(e)
+      // a mira circular (a Proteluz na mão, mirando ou carregando): enche com a carga; pronta, acende
+      const mc = e.mira && e.arma === 'proteluz', cg = Math.max(0, e.carga)
+      muda('mi', mc, (v) => el.mira.classList.toggle('on', v))
+      muda('mc', Math.round(cg * 100), (v) => { el.mfl.style.strokeDasharray = `${(C_MIRA * v) / 100} ${C_MIRA}`; el.mira.classList.toggle('pronta', v / 100 >= PRONTA) })
       let anel = '', linha = '', sub = '', quente = false, morno = false
       if (e.arma === 'pistola') {
         quente = e.travada > 0; morno = !quente && e.calor >= 0.7
@@ -179,6 +189,10 @@ export function Hud({ painel }: { painel: MutableRefObject<((e: EstadoHud) => vo
       } else if (e.arma === 'escopeta') {
         anel = pedacos(e.balas); linha = e.recarregando ? 'recarregando' : `${e.balas} / ${BALAS}`
         sub = e.recarregando ? 'clique: atirar já' : e.balas < BALAS ? 'R · recarregar' : 'balas'; morno = e.recarregando
+      } else if (e.arma === 'proteluz' && e.carga >= 0) { // carregando o tiro: o anel é a carga; pronta, o dano que sai
+        const k = forcaDaCarga(e.carga * LUZ.maximo)
+        anel = arco(C_ARMA, e.carga); morno = k >= 0
+        linha = k < 0 ? 'carregando' : `${Math.round(danoDaLuz(k))} + ${LUZ.area}`; sub = k < 0 ? 'segure' : 'solte: dispara' // (cheia, sai sozinha)
       } else if (e.arma === 'proteluz') { // o anel é a energia espectral (as magias gastam)
         anel = arco(C_ARMA, en); linha = `${Math.floor(e.espectral)} / ${ENERGIA}`; sub = 'energia espectral'
       } else anel = `0 ${C_ARMA}` // nada na mão (o jogo sempre tem uma)

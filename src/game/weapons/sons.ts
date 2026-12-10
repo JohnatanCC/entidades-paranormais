@@ -148,6 +148,41 @@ export function somDaBala(p: THREE.Vector3, arma: 'pistola' | 'escopeta' | 'best
   somEm(p, alvo ? acerta : arma === 'pistola' ? bateBrasa : arma === 'besta' ? bateLuz : bateFerro, 3, 1)
 }
 
+// ---------- a Proteluz: o tiro carregado (10/dez) ----------
+/** Juntando a luz: o sopro que sobe e o zumbido de vidro crescendo, até o ponto em que já sai (LUZ.minimo). */
+export const cargaLuz: Tocar = (s, t, d) => {
+  ruido(s, { t, dur: 0.75, a: 0.6, r: 0.12, f: 500, f2: 2400, q: 1.4, gain: 0.05, dest: d })
+  tom(s, { t, f: 330, f2: 660, dur: 0.75, a: 0.55, r: 0.15, gain: 0.03, tipo: 'triangle', dest: d })
+  tom(s, { t, f: 990, f2: 1320, dur: 0.75, a: 0.6, r: 0.15, gain: 0.012, dest: d })
+  return 0.95
+}
+/** A luz pronta (já sai): um tinido de vidro. */
+export const luzPronta: Tocar = (s, t, d) => {
+  const w = comEco(s, d, 0.5)
+  tom(s, { t, f: 1320, dur: 0.01, a: 0.002, r: 0.35, gain: 0.045, dest: w }); tom(s, { t: t + 0.05, f: 1980, dur: 0.01, a: 0.002, r: 0.3, gain: 0.03, dest: w })
+  return 0.5
+}
+/** Soltou: o sopro da bola saindo, o baque curto no punho e a luz descendo. */
+export const soltaLuz: Tocar = (s, t, d) => {
+  ruido(s, { t, dur: 0.3, a: 0.004, r: 0.15, f: 3200, f2: 700, q: 0.9, gain: 0.12, dest: d })
+  tom(s, { t, f: 220, f2: 90, dur: 0.12, a: 0.003, r: 0.12, gain: 0.22, lp: 400, dest: d })
+  tom(s, { t, f: 1760, f2: 880, dur: 0.18, a: 0.003, r: 0.15, gain: 0.04, dest: comEco(s, d, 0.4) })
+  return 0.5
+}
+/** A bola explodindo: o baque fundo, o vidro estilhaçando e o sopro de luz abrindo. */
+export const explodeLuz: Tocar = (s, t, d) => {
+  d = ganho(s, d, 2.2)
+  pancada(s, t, 70, 0.5, d)
+  racha(s, t, 0.15, d)
+  tom(s, { t, f: 85, f2: 40, dur: 0.3, a: 0.004, r: 0.3, gain: 0.3, lp: 220, dest: d })
+  ruido(s, { t, dur: 0.4, a: 0.005, r: 0.3, f: 2600, f2: 500, q: 0.7, gain: 0.12, dest: d })
+  const w = comEco(s, d, 0.5);
+  [1568, 2093, 2637].forEach((f, i) => tom(s, { t: t + 0.01 + i * 0.02, f: f * (0.98 + R() * 0.04), dur: 0.01, a: 0.002, r: 0.5, gain: 0.03, dest: w }))
+  return 0.9
+}
+/** A explosão da bola em p. */
+export function somDaExplosao(p: THREE.Vector3) { somEm(p, explodeLuz, 3, 1) }
+
 /** As partes, para as provas medirem (provas.sonsArmas). */
 export const PARTES_ARMAS: Parte[] = [
   ['Pistola: tiro', tiroPistola], ['Pistola: superaquece', superaquece], ['Pistola: esfriou', esfriou],
@@ -155,5 +190,6 @@ export const PARTES_ARMAS: Parte[] = [
   ['Lamparina: ergue', ergueLamparina], ['Lamparina: baixa', baixaLamparina], ['Troca', troca],
   ['Besta: tiro', tiroBesta], ['Besta: armou', armaBesta],
   ['Orbe: absorvida', absorveOrbe],
+  ['Proteluz: carregando', cargaLuz], ['Proteluz: pronta', luzPronta], ['Proteluz: solta', soltaLuz], ['Proteluz: explosão', explodeLuz],
   ['Bala: brasa', bateBrasa], ['Bala: ferro', bateFerro], ['Bala: luz', bateLuz], ['Bala: no demônio', acerta],
 ]

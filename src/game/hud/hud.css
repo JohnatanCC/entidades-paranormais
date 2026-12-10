@@ -114,3 +114,14 @@
 
 /* no celular de pé, menores */
 @media (max-width: 640px) { .hud-nome { display: none; } }
+
+/* a mira circular da Proteluz (mirando ou carregando): a volta enche com a carga; o risco marca onde ela já sai; pronta, acende */
+.hud-mira { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .15s; }
+.hud-mira.on { opacity: 1; }
+.hud-mira svg { width: 100%; height: 100%; overflow: visible; }
+.hud-mira .tr, .hud-mira .fl { fill: none; }
+.hud-mira .tr { stroke: rgba(191, 234, 255, .28); stroke-width: 1.6; }
+.hud-mira .fl { stroke: #6fd2ff; stroke-width: 2.6; stroke-dasharray: 0 999; transform: rotate(-90deg); transform-origin: 20px 20px; stroke-linecap: round; }
+.hud-mira .pr { stroke: rgba(191, 234, 255, .7); stroke-width: 1.4; }
+.hud-mira.pronta .fl { stroke: #dff6ff; filter: drop-shadow(0 0 3px #6fd2ff); }
+.hud.calmo .hud-mira { opacity: 0; }

@@ -202,7 +202,7 @@ export function Espectrais({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agen
       alvo, id: ++ids.current, porAlvo: new Map(), ultimo: '', empurra: new THREE.Vector3(), tonto: 0,
     }
     D.alvo = alvoDoFantasma(D, alvo)
-    for (const a of D.alvos) a.acerta = (dano, _p, dir) => tiroNoFantasma(D, dano, dir)
+    for (const a of D.alvos) { a.acerta = (dano, _p, dir) => tiroNoFantasma(D, dano, dir); a.dono = D }
     grupo.add(D.d.root, D.sinal.grupo); fase.alvos.push(...D.alvos); fantasmas.current.push(D)
     ev(D.id, 'novo', { v: CODIGO[tipo], p: v3(D.d.root.position), n: vira, ...(tipo === 'terror' ? { s: 'surgir' } : {}) })
     return D

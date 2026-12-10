@@ -35,9 +35,10 @@ a tiro e os prende com a armadilha. Cenário e personagens em blocos com textura
   o par principal e secundária fica guardado e o Q vira a granada de luz; escolher uma arma na roda volta o par de antes
   (o kit não tira a Proteluz da mão). O parry funciona também **segurando o botão direito**. As três etapas:
   - ✅ 1 (10/dez): a energia até 50 e o medidor; a Proteluz na roda; a pose de conjurar; o parry no botão direito;
-  - 2: **o tiro carregado** (o esquerdo): segura e solta; a partir de 0,8 s sai uma bola de energia que explode no
+  - ✅ 2 (10/dez): **o tiro carregado** (o esquerdo): segura e solta (a mão abre, a luz junta na palma; o tinido em 0,8 s; a mira circular enche com a carga; na carga cheia, 1,4 s, sai sozinho e a bola sai bem mais rápida; segurando o botão, a próxima já começa a carregar; soltou, o soco de luz); a partir de 0,8 s sai uma bola de energia que explode no
     contato numa área pequena (35 de dano + 10 na área); segurando até 1,4 s, ela sai mais rápida e mais forte, até 55
-    (+ 10); solto antes de 0,8 s, não sai nada. Cada tiro gasta 1 de energia;
+    (+ 10); solto antes de 0,8 s, não sai nada. Cada tiro gasta 3 de energia (era 1). A área (2,2 m) pega cada inimigo uma vez;
+    quem a bola pegou direto leva os dois (até 65). Em primeira pessoa, a mão da Proteluz sobe para aparecer na tela, e as armas ficam meio levantadas parado (para se ver o que está na mão). Defender, esquivar e cair cortam a carga. A dois, o outro vê a bola;
   - 3: **a granada de luz** (o Q, com a Proteluz na mão): arremessada, com física pesada (de perto); explode no contato com
     um inimigo ou 1,5 s depois de cair, com 50 de dano na área; gasta 15 de energia.
 - **O HUD some explorando (10/dez):** depois de 4 s sem nada acontecer ele some devagar; volta ao mirar, atirar,

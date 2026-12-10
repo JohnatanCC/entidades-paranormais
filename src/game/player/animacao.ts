@@ -9,7 +9,7 @@ import { animarLamparina, erguerLamparina } from './lamparina'
 import { animarProteluz, erguerConjuro, erguerGuarda } from './proteluz'
 import { animarMolas } from '../corpo/molas'
 import { animarMaos, type PoseMao } from './maos'
-import { AGENTE, ANDAR, CORRER, PARADO, QUEDA, TRANSICAO } from './numeros'
+import { AGENTE, ANDAR, CORRER, MIRA, PARADO, QUEDA, TRANSICAO } from './numeros'
 import { pernaNaCorrida, pernaNaPassada } from './passada'
 import { prenderPes } from './pes'
 import { posturaDaMira } from './mira'
@@ -34,6 +34,8 @@ export interface EstadoAnim {
   alcanca?: { ponto: THREE.Vector3; t: number } // a mão esquerda vai a um ponto do mundo (a maçaneta da porta); t = s desde o começo do gesto
   lamparina?: boolean // erguida (o C liga e desliga): a mão esquerda ergue a lamparina para a frente (lamparina.ts)
   conjura?: boolean // a Proteluz empunhada (sem arma na mão): a mão direita pronta para conjurar (proteluz.ts)
+  primeira?: boolean // a câmera nos olhos: a arma fica meio levantada e a mão da Proteluz sobe (para aparecerem na tela)
+  carga?: number // o tiro carregado da Proteluz: 0..1 (a carga cheia); −1 ou nada = não está carregando
   guarda?: boolean // defendendo com a Proteluz (o X): a mão esquerda na frente do rosto (proteluz.ts); a lamparina desce
 }
 
@@ -209,7 +211,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   const M = e.municao, recarga = M && a.arma === 'escopeta' && M.recarga >= 0 ? { t: M.recarga, n: M.faltavam } : null
   const mirando = !!e.mira?.quer && q < 0 && !recarga, parado = quieto > 0.97 && sp < 0.05 && !mirando && !recarga && q < 0, solto = (1 - tuck) * (1 - kq)
   posturaDaEscopeta(a, { parado, amp, run, ph, solto }, dt)
-  posturaDaMira(a, mirando, e.mira?.alvo ?? null, dt, solto)
+  posturaDaMira(a, mirando, e.mira?.alvo ?? null, dt, solto, e.primeira && q < 0 && !recarga ? MIRA.primeira : 0) // em primeira pessoa, a arma meio levantada (aparece)
   balancoDaArma(a, quieto * solto * (1 - a.anim.arma.mira))
   const gesto = gestoParado(a, parado && fk < 0.5, dt) // machucado, ele não fica fazendo gestos
   const maoRecarga = poseDaRecarga(a, recarga, solto, dt)
@@ -217,7 +219,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   // a lamparina erguida (o C): por cima da bomba e da pistola mirando (a mão esquerda larga a arma)
   const lamp = erguerLamparina(a, !!e.lamparina && !e.guarda && q < 0, solto, dt)
   const naGuarda = erguerGuarda(a, !!e.guarda && q < 0, solto, dt) // a guarda da Proteluz: por cima da lamparina e da bomba
-  const naMagia = erguerConjuro(a, !!e.conjura && !a.arma && q < 0, solto, dt) // a Proteluz empunhada: a mão direita
+  const naMagia = erguerConjuro(a, !!e.conjura && !a.arma && q < 0, e.carga ?? -1, !!e.primeira, solto, dt) // a Proteluz empunhada: a mão direita
   // machucado: a mão esquerda segura o lado, quando está livre (não está na bomba, na pistola mirando, na lamparina nem na guarda)
   const Ar = a.anim.arma, ocupada = Math.max(Ar.esquerda, a.arma === 'pistola' ? Ar.mira : 0, Ar.recarga, lamp, naGuarda)
   const noLado = maoNoLado(a, (1 - ocupada) * solto)
@@ -237,7 +239,7 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   if (noLado > 0.5 && !forca[1]) forca[1] = 'aberta' // a mão espalmada no lado
   if (naPorta > 0.4) forca[1] = 'aberta' // a mão espalmada na porta
   if (naGuarda > 0.4) forca[1] = 'punho' // na guarda, o punho fechado
-  if (naMagia > 0.4) forca[0] = 'punho' // conjurando, o punho fechado
+  if (naMagia > 0.4) forca[0] = (e.carga ?? -1) >= 0 ? 'aberta' : 'punho' // conjurando, o punho fechado; carregando, a mão abre
   if (q >= 0) forca[1] = undefined // caído: a mão livre solta (a da arma continua nela)
   if (e.mao) animarMaos(a, e.mao, 1, dt, m.tempo, forca)
   else animarMaos(a, 'punho', rolando ? 1 : 0.6 * run * Math.min(1, amp), dt, m.tempo, forca)

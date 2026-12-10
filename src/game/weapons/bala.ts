@@ -16,7 +16,8 @@ import { multiplicadorDano } from '../tempo'
  *  acerta. */
 /** atravessa: a bala passa por ele (avisa que acertou e segue: o Mestre, que é sombra) */
 /** acerta devolve true quando o tiro decidiu (estourou o inimigo ou deixou o fantasma fraco): a mira marca diferente. */
-export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3) => boolean | void; atravessa?: boolean }
+/** dono: quem tem várias caixas (o Devora, o Manto, o Asa do terror) marca todas com ele: a explosão pega cada um uma vez só */
+export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3) => boolean | void; atravessa?: boolean; dono?: object }
 /** p está dentro da caixa do alvo? */
 export const dentro = (a: Alvejavel, p: THREE.Vector3) => Math.abs(p.x - a.c.x) < a.m.x && Math.abs(p.y - a.c.y) < a.m.y && Math.abs(p.z - a.c.z) < a.m.z
 type ArmaDeTiro = 'pistola' | 'escopeta' | 'besta'
@@ -91,7 +92,7 @@ function naCaixa(m: Mundo, p: THREE.Vector3, n: THREE.Vector3): boolean {
 }
 
 /** p bateu no mundo (o chão onde tem, o teto, uma caixa)? A normal vai em n (e p vai para a superfície no chão e no teto). */
-function bateNoMundo(m: Mundo, p: THREE.Vector3, n: THREE.Vector3): boolean {
+export function bateNoMundo(m: Mundo, p: THREE.Vector3, n: THREE.Vector3): boolean {
   const chao = temChao(m, p.x, p.z, p.y) ? chaoEm(m, p.x, p.z, p.y + 0.3) : null, teto = tetoEm(m, p.x, p.z, p.y - 0.3)
   if (chao !== null && p.y <= chao) { n.set(0, 1, 0); p.y = chao; return true }
   if (teto !== null && p.y >= teto) { n.set(0, -1, 0); p.y = teto; return true }

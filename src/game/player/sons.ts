@@ -9,7 +9,7 @@
 // O kit não tem animação: quem usa chama somDoKit.
 import { pancada, rangido, ruido, som, tom, voz, type Som } from '../../audio/sintese'
 import type { Parte, Tocar } from '../enemies/sons'
-import { armaBesta, baixaLamparina, balaEntra, bolsa, bomba, comEco, ganho, esfriou, ergueLamparina, superaquece, tiroBesta, tiroEscopeta, tiroPistola, troca } from '../weapons/sons'
+import { armaBesta, baixaLamparina, cargaLuz, luzPronta, soltaLuz, balaEntra, bolsa, bomba, comEco, ganho, esfriou, ergueLamparina, superaquece, tiroBesta, tiroEscopeta, tiroPistola, troca } from '../weapons/sons'
 import { TIRO } from '../weapons/numeros'
 import type { EstadoAnim } from './animacao'
 import type { Arma } from './arma'
@@ -104,6 +104,11 @@ const quebrou: Tocar = (s, t, d) => {
 export function somDaProteluz(o: 'perfeito' | 'bloqueio' | 'quebrou') {
   const s = som(); if (!s) return
   ;({ perfeito: parry, bloqueio, quebrou })[o](s, s.ctx.currentTime + 0.005, s.saida)
+}
+/** O tiro carregado da Proteluz (weapons/sons.ts): começou a juntar, ficou pronta, saiu. */
+export function somDaLuz(o: 'carga' | 'pronta' | 'solta') {
+  const s = som(); if (!s) return
+  ;({ carga: cargaLuz, pronta: luzPronta, solta: soltaLuz })[o](s, s.ctx.currentTime + 0.005, s.saida)
 }
 /** A roda de armas abrindo (do laboratório): um clique leve e o sopro curto. */
 const roda: Tocar = (s, t, d) => {

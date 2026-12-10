@@ -20,6 +20,7 @@ export interface Pose {
   mira: 0 | 1; alvo: V3; queda: number; fer: 0 | 1; arma: 'pistola' | 'escopeta' | 'besta' | null; lamp: 0 | 1; alc: [number, number, number, number] | null
   def: 0 | 1 // defendendo com a Proteluz
   luz: 0 | 1 // a Proteluz empunhada (a mão direita livre, conjurando)
+  car: number // o tiro carregado: 0..1 (cheia); −1 = não está carregando
 }
 
 /** Qual entidade: m = Mãe, s = Mestre (o "s" de sombra), g = Gralha; i = a posição dela na lista (a mesma nos dois:
@@ -50,6 +51,7 @@ export type AcaoEsp = 'novo' | 'modo' | 'ferir' | 'estoura' | 'some' | 'bola' | 
 export type Msg =
   | ({ t: 'pose' } & Pose)
   | { t: 'tiro'; arma: 'pistola' | 'escopeta' | 'besta'; de: V3; para: V3 }
+  | { t: 'luz'; de: V3; para: V3; k: number } // o tiro carregado da Proteluz (a bola de luz, com a força k)
   | { t: 'porta'; id: string; aberta: boolean; lado: 'a' | 'b' }
   | { t: 'acerto'; k: QualEntidade; i: number; dano: number }
   | { t: 'ferido'; dano: number; de: V3 }

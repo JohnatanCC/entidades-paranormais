@@ -22,11 +22,12 @@ const sm = (x: number) => { const k = cl(x, 0, 1); return k * k * (3 - 2 * k) }
 
 /**
  * Depois dos braços e da postura da escopeta: levanta a arma para o alvo (quer = mirando, ou atirando sem mirar).
- * alvo = o ponto no mundo; solto = 1 − o quanto está na cambalhota.
+ * alvo = o ponto no mundo; solto = 1 − o quanto está na cambalhota; baixa = o quanto a arma fica levantada sem mirar (em
+ * primeira pessoa, para aparecer na tela; 0 = abaixada).
  */
-export function posturaDaMira(a: Agente, quer: boolean, alvo: THREE.Vector3 | null, dt: number, solto: number) {
+export function posturaDaMira(a: Agente, quer: boolean, alvo: THREE.Vector3 | null, dt: number, solto: number, baixa = 0) {
   const A = a.anim.arma, arma = a.arma
-  A.mira += ((quer && arma && alvo ? 1 : 0) - A.mira) * (1 - Math.exp(-(quer ? MIRA.sobe : MIRA.desce) * dt))
+  A.mira += ((arma && alvo ? (quer ? 1 : baixa) : 0) - A.mira) * (1 - Math.exp(-(quer ? MIRA.sobe : MIRA.desce) * dt))
   A.tiroT += dt
   if (arma) A.coice *= Math.exp(-TIRO[arma].volta * dt)
   else A.coice = 0

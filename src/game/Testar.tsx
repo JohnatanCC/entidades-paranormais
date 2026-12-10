@@ -35,7 +35,7 @@ import type { Jogador } from './entidades/foco'
 import { animarAgente } from './player/animacao'
 import { ARMAS_DO_COMECO, NA_RODA, pegarArma, type Arma } from './player/arma'
 import { descartarLamparina, montarLamparina } from './player/lamparina'
-import { montarProteluz, soltarOnda } from './player/proteluz'
+import { montarProteluz, soltarLuz, soltarOnda } from './player/proteluz'
 import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
@@ -45,14 +45,16 @@ import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from '.
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
 import { HUD_FICA, novoEstadoHud, type EstadoHud } from './hud/Hud'
-import { ouvirAgente, somDaProteluz, somDaRoda, somDoKit } from './player/sons'
+import { ouvirAgente, somDaLuz, somDaProteluz, somDaRoda, somDoKit } from './player/sons'
 import { ouvinte } from '../audio/espaco'
 import { aplicarTremor } from './player/tremor'
-import { absorveOrbe, somDaBala } from './weapons/sons'
+import { absorveOrbe, somDaBala, somDaExplosao } from './weapons/sons'
 import { som } from '../audio/sintese'
 import { passoGolpes } from '../render/golpe'
 import { gatilho } from './weapons/tiro'
 import { atirar, novasBalas, passoBalas, pontoMirado, type Alvejavel } from './weapons/bala'
+import { forcaDaCarga, lancarLuz, novasLuzes, passoLuzes } from './weapons/luz'
+import { LUZ } from './weapons/numeros'
 import { novosImpactos, passoImpactos } from './weapons/impacto'
 import { grupoDaArma } from './player/arma'
 import { cortarRecarga, ganharEspectral, gastar, novaMunicao, passoMunicao, recarregar, temTiro } from './weapons/municao'
@@ -141,6 +143,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   const assa = useMemo(() => assadorDe(listaDeBlocos), [listaDeBlocos]), luzAgente = useMemo(() => novaLuzVertice(), []), quadro = useRef(0)
   const acoes = useMemo(() => new Acoes(), [])
   const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []) // a bala e o que ela deixa onde bate
+  const luzes = useMemo(() => novasLuzes(), []) // o tiro carregado da Proteluz (a bola de luz e a explosão)
   const orbes = useMemo(() => novasOrbes(), []) // a energia espectral que cada acerto solta (a munição da besta)
   const est = useRef({
     j: novoJogador(inicio[0], chaoEm(mundo, inicio[0], inicio[2], inicio[1] + 0.3) ?? inicio[1], inicio[2], yaw),
@@ -153,6 +156,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     perfeitaRecarga: 0, // s até a próxima esquiva perfeita valer
     secundaria: ARMAS_DO_COMECO[1] as Arma, // a arma do Q (a principal é a da mão)
     magia: false, principal: ARMAS_DO_COMECO[0] as Arma, // a Proteluz empunhada (troca temporária) e a principal guardada enquanto isso
+    carga: -1, lancar: -1, // o tiro carregado: s segurando (−1 = não está); a força do que sai neste quadro (−1 = nada)
     guarda: -1, quebrada: 0, // a Proteluz: s desde que ergueu a guarda (−1 = não está); s até poder erguer de novo (a guarda caiu)
     hudT: HUD_FICA, viu: { vida: -1, kits: -1, arma: null as string | null, perfeita: 0, parry: 0 }, // s que o HUD ainda fica na tela; o que ele mostrava no quadro anterior
     fora: 1, // 0..1: o quanto a câmera está fora do corpo (0 = nos olhos; 1 = no ombro)
@@ -297,7 +301,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   // fase, abre o menu de pausa
   useEffect(() => {
     const el = gl.domElement
-    scene.add(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo)
+    scene.add(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo)
     acoes.ligar(el)
     const clique = () => { if (document.pointerLockElement !== el) { try { const r = el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* sem trava: segue sem olhar com o mouse */ } } }
     const trava = () => {
@@ -313,7 +317,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     window.addEventListener('keydown', tecla)
     clique() // tenta travar já (o clique no botão Testar conta como gesto do usuário)
     return () => {
-      scene.remove(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo)
+      scene.remove(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo)
       descartarLamparina(agente) // a luz dela apaga no editor
       acoes.desligar()
       el.removeEventListener('click', clique)
@@ -324,7 +328,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       c.fov = 50; c.updateProjectionMatrix() // o campo de visão do editor
       zerarTempo() // nenhuma pausa ou câmera lenta sobra para a próxima fase
     }
-  }, [gl, scene, agente, sombra, acoes, camera, balas, impactos, esc])
+  }, [gl, scene, agente, sombra, acoes, camera, balas, impactos, orbes, luzes, esc])
 
   const cam = camera as THREE.PerspectiveCamera
   const v = useMemo(() => ({ f: new THREE.Vector3(), r: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3(), alvo: new THREE.Vector3(), vel: new THREE.Vector3(), mao: new THREE.Vector3() }), [])
@@ -395,7 +399,22 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     s.guarda = defende ? (s.guarda < 0 ? 0 : s.guarda + dt) : -1
     const quer = !caido && !j.preso && !defende && (acoes.mirar() || acoes.atirar()) && !!agente.arma
     const clicou = acoes.clicou(), recarrega = acoes.recarregar()
-    j.mira = quer || defende // defendendo, anda devagar e vira para onde a câmera olha, como mirando
+    // o tiro carregado (a Proteluz na mão, o esquerdo segurado): a luz junta na mão; soltou depois do mínimo, sai a bola
+    // (no fim do quadro, da mão já posta); na carga cheia, sai sozinha (e, segurando ainda, começa a carregar a próxima).
+    // Gasta ao sair; sem energia não começa. Defender, esquivar e cair cortam
+    const podeCarregar = s.magia && !caido && !j.preso && !defende && j.esquiva < 0
+    if (podeCarregar && acoes.atirar()) {
+      if (s.carga < 0) {
+        if (municao.espectral >= LUZ.custo) { s.carga = 0; somDaLuz('carga') }
+        else if (clicou) { s.msg = 'Sem energia espectral.'; s.msgT = 1.8 }
+      } else {
+        const antes = s.carga; s.carga += dt
+        if (antes < LUZ.minimo && s.carga >= LUZ.minimo) somDaLuz('pronta')
+        if (s.carga >= LUZ.maximo) { s.lancar = 1; s.carga = -1 } // cheia: sai sozinha (segurando, a próxima começa no quadro seguinte)
+      }
+    } else if (s.carga >= 0) { s.lancar = podeCarregar ? forcaDaCarga(s.carga) : -1; s.carga = -1 }
+    const carregando = s.carga >= 0, naMira = quer || carregando // carregando, a mira aparece e a câmera fecha
+    j.mira = naMira || defende // defendendo, anda devagar e vira para onde a câmera olha, como mirando
     passoJogador(j, acoes, s.camYaw, mundo, dt)
     const primeira = getSettings().vista === 'primeira'
     if (primeira && j.esquiva < 0 && !caido) j.yaw = s.camYaw // em primeira pessoa o corpo olha para onde a câmera olha
@@ -446,14 +465,14 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (agente.arma === 'escopeta' && !caido && (recarrega || (atira && municao.balas === 0))) recarregar(municao)
     else if (agente.arma === 'escopeta' && atira && clicou && municao.balas > 0) cortarRecarga(municao)
     passoMunicao(municao, agente.arma, j.esquiva < 0 && !caido, dt)
-    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso }
+    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso, carga: carregando ? Math.min(1, s.carga / LUZ.maximo) : -1, primeira: s.fora < 0.5 }
     animarAgente(agente, ea, dt)
     // o teste online: a minha pose para o outro, 20 vezes por segundo
     if (rede && (s.envio += dt) >= 1 / RITMO.pose) {
       s.envio = Math.min(s.envio - 1 / RITMO.pose, 1 / RITMO.pose) // guarda o resto (a 60 quadros, 20 por segundo certinhos)
       rede.con.enviar({ t: 'pose', p: [r2(j.x), r2(j.y), r2(j.z)], yaw: r2(j.yaw), vel: r2(j.velocidade), cor: r2(j.corrida), esq: r2(ea.esquiva), mov: [r2(mover[0]), r2(mover[1])],
         mira: quer ? 1 : 0, alvo: v3(v.alvo), queda: caido ? r2(j.caido) : -1, fer: ea.ferido ? 1 : 0, arma: agente.arma,
-        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null, def: defende ? 1 : 0, luz: s.magia ? 1 : 0 })
+        lamp: ea.lamparina ? 1 : 0, alc: s.abrir.t >= 0 ? [...v3(s.abrir.ponto), r2(s.abrir.t)] : null, def: defende ? 1 : 0, luz: s.magia ? 1 : 0, car: r2(ea.carga) })
     }
     if (agente.arma === 'besta' && atira && clicou && !temTiro(municao, 'besta')) { s.msg = 'Sem munição espectral.'; s.msgT = 1.8 }
     if (gatilho(agente, atira && temTiro(municao, agente.arma), dt)) {
@@ -462,6 +481,20 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       const clarao = grupoDaArma(agente)?.userData.clarao as THREE.Object3D | undefined
       if (clarao && agente.arma) { agente.root.updateMatrixWorld(true); atirar(balas, agente.arma, clarao.getWorldPosition(v.de), v.alvo); rede?.con.enviar({ t: 'tiro', arma: agente.arma, de: v3(v.de), para: v3(v.alvo) }) }
     }
+    // o tiro carregado saiu: a bola sai da palma direita para o ponto mirado
+    if (s.lancar >= 0 && municao.espectral >= LUZ.custo) {
+      municao.espectral -= LUZ.custo
+      agente.root.updateMatrixWorld(true); agente.arms[0].hd.localToWorld(v.de.set(0, -0.07, 0.06))
+      lancarLuz(luzes, v.de, v.alvo, s.lancar); soltarLuz(agente); somDaLuz('solta')
+      rede?.con.enviar({ t: 'luz', de: v3(v.de), para: v3(v.alvo), k: r2(s.lancar) })
+    }
+    s.lancar = -1
+    passoLuzes(luzes, dt, mundo, naFase.alvos, impactos, (p, acertou, decidiu) => {
+      somDaExplosao(p)
+      if (acertou) soltarOrbe(orbes, p, chaoEm(mundo, p.x, p.z, p.y + 0.3) ?? j.y)
+      if (acertou || decidiu) { hud.acerto++; if (decidiu) hud.decisivo = hud.acerto }
+      pausar(decidiu ? LUTA.pausa.decisivo : LUTA.pausa.escopeta) // a explosão pesa
+    })
     passoBalas(balas, dt, mundo, naFase.alvos, impactos, (p, arma, alvo, decidiu) => {
       somDaBala(p, arma, alvo, quadro.current)
       if (!alvo) return
@@ -481,17 +514,17 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     // a lamparina para quem conduz a fase (o feixe afasta o Mestre: game/entidades)
     const Lp = agente.lamparina
     if (Lp) { naFase.lamparina.ergue = Lp.ergue; naFase.lamparina.pos.copy(Lp.pos); naFase.lamparina.dir.copy(Lp.dir) }
-    if (quer !== s.mirando) { s.mirando = quer; miraRef.current(quer) }
+    if (naMira !== s.mirando) { s.mirando = naMira; miraRef.current(naMira) }
     // o HUD: o que ele mostra (ele só mexe na tela no que mudou)
     hud.vida = vida.atual / AGENTE.vida; hud.folego = s.j.folego / AGENTE.folego; hud.folegoTravado = s.j.folegoTravado
     hud.kits = vida.kits; hud.novoKit = vida.novoKit; hud.arma = s.magia ? 'proteluz' : agente.arma; hud.secundaria = s.magia ? 'granada' : s.secundaria
     if (acoes.rodaAberta() && !hud.roda) somDaRoda()
     hud.roda = acoes.rodaAberta(); hud.aponta = acoes.rodaAponta(); hud.ponteiro = acoes.rodaPonteiro()
     hud.calor = municao.calor; hud.travada = municao.travada; hud.balas = municao.balas; hud.recarregando = municao.recarga >= 0
-    hud.espectral = municao.espectral
+    hud.espectral = municao.espectral; hud.carga = ea.carga; hud.mira = naMira
     // explorando, o HUD some: volta ao mirar, atirar, recarregar, cair, machucado, e quando a vida, os kits ou a arma mudam
     const V = s.viu
-    if (quer || defende || hud.roda || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || hud.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
+    if (naMira || defende || hud.roda || caido || municao.recarga >= 0 || machucado(vida) || vida.atual !== V.vida || vida.kits !== V.kits || hud.arma !== V.arma || hud.perfeita !== V.perfeita || hud.parry !== V.parry) s.hudT = HUD_FICA
     else s.hudT -= dt
     V.vida = vida.atual; V.kits = vida.kits; V.arma = hud.arma; V.perfeita = hud.perfeita; V.parry = hud.parry
     hud.calmo = s.hudT <= 0
@@ -504,7 +537,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     v.f.set(Math.sin(s.camYaw) * cp, Math.sin(s.pitch), Math.cos(s.camYaw) * cp)
     v.r.set(-Math.cos(s.camYaw), 0, Math.sin(s.camYaw))
     // mirando, a câmera chega mais perto, mais de lado e fecha
-    s.mira = amortece(s.mira, quer ? 1 : 0, CAMERA.mira.entra, dt)
+    s.mira = amortece(s.mira, naMira ? 1 : 0, CAMERA.mira.entra, dt)
     const M = CAMERA.mira, mk = s.mira, B = CAMERA, P = PRIMEIRA, lado = B.lado + (M.lado - B.lado) * mk
     const by = s.pivY + s.altura
     v.de.set(s.pivX, by, s.pivZ).addScaledVector(v.r, lado * 0.45)

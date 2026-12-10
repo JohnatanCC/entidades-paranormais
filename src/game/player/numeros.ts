@@ -40,6 +40,12 @@ export const PROTELUZ = {
   // e ritmo (rad/s)
   conjura: { pega: [-0.19, 0.27, 0.3] as [number, number, number], polo: [-1, -0.6, -0.2] as [number, number, number], sobe: 10, desce: 8 },
   aura: { tamanho: 0.32, forca: 0.85, pulso: 0.18, ritmo: 4 },
+  // o tiro carregado (weapons/luz.ts): carregando, o pulso vai para carrega (mais à frente e para o meio) e a mão abre, com
+  // a luz juntando nela (brilho: o tamanho da luz cheia, m) e tremendo perto da carga cheia (treme, m); soltou, o soco de
+  // luz: o punho vai empurra m à frente em `vai` s, fica e volta até solta s, e o peito gira junto (giro, rad).
+  // primeira = o quanto o pulso sobe e avança em primeira pessoa (para a mão aparecer na tela)
+  tiro: { carrega: [-0.12, 0.25, 0.36] as [number, number, number], brilho: 0.34, treme: 0.006, empurra: 0.3, vai: 0.06, solta: 0.38, giro: 0.35,
+    primeira: [-0.02, 0.22, 0.12] as [number, number, number] },
   gema: { parada: 0.35, guarda: 0.8, conjura: 1.2, onda: 2.2 }, // o brilho da gema: guardada, na guarda, empunhada e no instante da onda
 }
 
@@ -195,6 +201,7 @@ export const RECARGA = {
 // Mirar (player/mira.ts): a arma levantada para onde a câmera mira. Pontos no espaço do peito (x = esquerda do agente)
 export const MIRA = {
   sobe: 12, desce: 7, // quão rápido a arma levanta e abaixa (por s)
+  primeira: 0.5, // em primeira pessoa, sem mirar, a arma fica meio levantada (aparece embaixo, à direita, na tela)
   andar: 1.45, // m/s: mirando, ele anda devagar e não corre (como no RE4; o número do docs/jogo.md)
   ombros: [-0.03, 0.42, 0], // de onde os braços saem para a pistola (entre os ombros, um pouco para a direita)
   pistola: { alcance: 0.45 }, // m do meio dos ombros até a empunhadura: os braços quase esticados, as duas mãos

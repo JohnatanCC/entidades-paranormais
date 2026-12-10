@@ -44,6 +44,13 @@ export const BALA = {
 // nascer (m/s, m/s²); altura = onde fica boiando acima do chão (m); tam = o tamanho (m); max = quantas cabem na cena
 export const ORBE = { vale: 0.5, vida: 15, ima: 2.4, pega: 0.5, espera: 0.35, vel: 6, salto: 1.6, peso: 6, altura: 0.35, tam: 0.09, max: 80, cor: '#8fe6ff' }
 
+// O tiro carregado da Proteluz (weapons/luz.ts; 10/dez, a pedido): segura o esquerdo e solta. minimo = s até poder sair
+// (soltou antes, não sai nada); maximo = s da carga cheia (chegou, sai sozinho). Do mínimo ao máximo, o dano vai de dano a danoMax, a
+// velocidade de vel a velMax (m/s, numa curva: a carga cheia sai bem mais rápida) e o tamanho da bola de tam a tamMax (m). Explode no que tocar: area de dano a todos
+// até raio m (quem ela pegou leva os dois). custo = a energia espectral por tiro; cor = a da luz; explosao = s que a
+// explosão fica no ar e o tamanho dela (m)
+export const LUZ = { minimo: 0.8, maximo: 1.4, dano: 35, danoMax: 55, area: 10, raio: 2.2, vel: 18, velMax: 52, tam: 0.14, tamMax: 0.24, custo: 3, cor: '#7fd8ff', explosao: { dura: 0.4, tam: 1.8 } }
+
 // O que a bala deixa onde bate (weapons/impacto.ts): as faíscas (quantas, quanto vivem, a velocidade) e a marca
 // queimada na parede ou no chão (quanto fica, o tamanho, m)
 export const IMPACTO = { faiscas: 6, vida: 0.3, vel: 3.5, marca: { fica: 8, tam: 0.16 } }
