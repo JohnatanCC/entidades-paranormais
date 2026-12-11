@@ -7,8 +7,9 @@ import { getSettings, useSettings } from '../settings/settings'
 
 // devorador: "O devorador de almas", a luta do chefe da Demo · Intro; batalha: as hordas (a do laboratório);
 // perseguicao-mae e perseguicao-gralhas: quando a Mãe ou as Gralhas (com o Mestre) caçam o agente (game/entidades);
-// tensao: o ambiente de tensão; capitulo-0 a 2: as dos capítulos (18/nov; as três últimas ainda não tocam em lugar nenhum)
-export type Faixa = 'menu' | 'devorador' | 'batalha' | 'perseguicao-mae' | 'perseguicao-gralhas' | 'tensao' | 'capitulo-0' | 'capitulo-1' | 'capitulo-2'
+// tensao: o ambiente de tensão; capitulo-0 a 2: as dos capítulos (18/nov; as três últimas ainda não tocam em lugar nenhum);
+// ambiente-mestre: o ambiente do cemitério do Mestre (11/dez), por enquanto só no protótipo visual
+export type Faixa = 'menu' | 'devorador' | 'batalha' | 'perseguicao-mae' | 'perseguicao-gralhas' | 'tensao' | 'capitulo-0' | 'capitulo-1' | 'capitulo-2' | 'ambiente-mestre'
 
 let audio: HTMLAudioElement | null = null
 let atual: Faixa | null = null

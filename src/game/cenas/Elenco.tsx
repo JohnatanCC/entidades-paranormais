@@ -31,9 +31,9 @@ function boca(t: number, semente: number) {
 }
 
 export function Elenco({ cena, relogio, chunks, portas }: { cena: Cena; relogio: Relogio; chunks: Chunk[]; portas: PortasVivas | null }) {
-  const atores = useMemo(() => Object.entries(cena.elenco ?? {}).map(([nome, ator], i) => ({
-    nome, a: montarAgente(ator.modelo), sombra: novaSombraDeChao(), luz: novaLuzVertice(), olhar: { lado: 0, alto: 0 }, semente: i * 2.7, mao: new THREE.Vector3(), gesto: novaMemGesto(),
-  })), [cena])
+  const atores = useMemo(() => Object.entries(cena.elenco ?? {}).map(([nome, ator], i) => { const luz = novaLuzVertice(); return {
+    nome, a: montarAgente(ator.modelo), sombra: novaSombraDeChao(luz), luz, olhar: { lado: 0, alto: 0 }, semente: i * 2.7, mao: new THREE.Vector3(), gesto: novaMemGesto(),
+  } }), [cena])
   const assa = useMemo(() => assadorDe(chunks), [chunks])
   const ids = useMemo(() => portasDaCena(cena), [cena])
   const antes = useRef(-1), quadro = useRef(0)

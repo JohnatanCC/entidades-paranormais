@@ -34,8 +34,8 @@ interface PropsCena { chunks: Record<string, Chunk>; paradas: [number, number, n
 
 function Cena({ chunks, paradas, niveis, definicao, indice, onNivel, onParada }: PropsCena) {
   const scene = useThree((s) => s.scene)
-  const agente = useMemo(() => montarAgente(), []), sombra = useMemo(() => novaSombraDeChao(), [])
   const assa = useMemo(() => assadorDe(Object.values(chunks)), [chunks]), luz = useMemo(() => novaLuzVertice(), [])
+  const agente = useMemo(() => montarAgente(), []), sombra = useMemo(() => novaSombraDeChao(luz), [luz])
   const posicao = useMemo(() => new THREE.Vector3(), []), alvo = useMemo(() => new THREE.Vector3(), [])
   const e = useRef({ parada: -1, t: 0, dts: [] as number[] })
   const avisa = useRef({ onNivel, onParada }); avisa.current = { onNivel, onParada }

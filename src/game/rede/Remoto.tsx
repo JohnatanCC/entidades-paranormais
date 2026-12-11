@@ -37,7 +37,7 @@ const angulo = (de: number, para: number, k: number, dt: number) => de + Math.at
 export function Remoto({ con, modelo, nome, fase, assa }: { con: Conexao; modelo: ModeloAgente; nome: string; fase: AgenteNaFase; assa: Assador }) {
   const scene = useThree((s) => s.scene)
   const a = useMemo(() => { const x = montarAgente(modelo); pegarArma(x, 'pistola'); montarProteluz(x); return x }, [modelo])
-  const sombra = useMemo(() => novaSombraDeChao(), []), luz = useMemo(() => novaLuzVertice(), [])
+  const luz = useMemo(() => novaLuzVertice(), []), sombra = useMemo(() => novaSombraDeChao(luz), [luz])
   const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []), luzes = useMemo(() => novasLuzes(), []), granadas = useMemo(() => novasGranadas(), [])
   const est = useRef({ pose: null as Pose | null, yaw: 0, quadro: 0, tiro: false })
   const v = useMemo(() => ({ alvo: new THREE.Vector3(), mao: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3() }), [])

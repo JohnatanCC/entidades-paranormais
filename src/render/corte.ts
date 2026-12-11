@@ -21,7 +21,21 @@ export const CORTE = {
   altura: { value: ALTURA_CORTE },
 }
 
-export const setModoParedes = (m: ModoParedes) => { CORTE.modo.value = MODOS[m] }
+// O corte só entra no desenho quando está ligado (o define CORTE nos materiais de parede): o discard, mesmo sem nunca
+// rodar, faz a placa de vídeo pintar as paredes escondidas atrás das outras (ela não pode descartar o pixel antes de
+// pintar). No jogo e no Testar as paredes ficam altas e o desenho sai sem ele (11/dez). Ligar e desligar troca o
+// programa das paredes (o three guarda os dois: só a primeira troca compila).
+const paredes = new Set<Material>()
+export function setModoParedes(m: ModoParedes) {
+  const antes = CORTE.modo.value > 0
+  CORTE.modo.value = MODOS[m]
+  if (antes !== CORTE.modo.value > 0) for (const p of paredes) ligarDefine(p)
+}
+function ligarDefine(p: Material) {
+  const d = { ...p.defines }
+  if (CORTE.modo.value > 0) d.CORTE = ''; else delete d.CORTE
+  p.defines = d; p.needsUpdate = true
+}
 
 /** O mesmo teste do desenho, em JavaScript: este ponto da parede está cortado (não aparece)? */
 export function pontoCortado(x: number, y: number, z: number): boolean {
@@ -47,11 +61,15 @@ export function aplicarCorte<M extends Material>(mat: M): M {
       '#include <worldpos_vertex>\nvMundoCorte = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     s.fragmentShader = 'uniform float uCorteModo; uniform vec2 uCorteAlvo; uniform vec2 uCorteDir; uniform float uCorteBase; uniform float uCorteAltura;\nvarying vec3 vMundoCorte;\n' +
       s.fragmentShader.replace('void main() {', `void main() {
+  #ifdef CORTE
   if (uCorteModo > 0.5) {
     float hc = vMundoCorte.y - uCorteBase;
     if (hc > uCorteAltura && hc < ${LEVEL_H.toFixed(2)} + 0.05 && (uCorteModo > 1.5 || dot(vMundoCorte.xz - uCorteAlvo, uCorteDir) > 0.0)) discard;
-  }`)
+  }
+  #endif`)
   }
   mat.customProgramCacheKey = () => 'corte'
+  paredes.add(mat); mat.addEventListener('dispose', () => paredes.delete(mat))
+  if (CORTE.modo.value > 0) ligarDefine(mat)
   return anotar(mat, aplicarCorte as (m: Material) => unknown)
 }

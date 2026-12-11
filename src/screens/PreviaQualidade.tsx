@@ -39,18 +39,18 @@ export function useMapa(MAPA: string) {
 
 function Cena({ chunks }: { chunks: Record<string, Chunk> }) {
   const scene = useThree((s) => s.scene)
-  const agente = useMemo(() => montarAgente(), []), sombra = useMemo(() => novaSombraDeChao(), [])
+  const luz = useMemo(() => novaLuzVertice(), []), agente = useMemo(() => montarAgente(), []), sombra = useMemo(() => novaSombraDeChao(luz), [luz])
   const posicao = useMemo(() => new THREE.Vector3(...AGENTE), [])
   useEffect(() => {
     setModoParedes('altas') // o editor pode ter deixado as paredes recortadas
     agente.root.position.copy(posicao); agente.root.rotation.y = 0.6
     sombra.position.set(posicao.x, 0.03, posicao.z)
     // a luz assada de onde ele está (as lâmpadas sem sombra, a janela, a luz indireta)
-    const luz = novaLuzVertice(), p: [number, number, number] = [posicao.x, 1, posicao.z]
+    const p: [number, number, number] = [posicao.x, 1, posicao.z]
     assadorDe(Object.values(chunks))(p, null, p, 0, luz); iluminarObjeto(agente.root, luz)
     scene.add(agente.root, sombra)
     return () => { scene.remove(agente.root, sombra) }
-  }, [scene, agente, sombra, posicao, chunks])
+  }, [scene, agente, sombra, luz, posicao, chunks])
   // a câmera parada, olhando o agente; ele parado, respirando
   const camera = useThree((s) => s.camera)
   useEffect(() => { camera.position.copy(OLHO); camera.lookAt(ALVO) }, [camera])

@@ -20,7 +20,7 @@ import type { Jogador } from './foco'
 export function Boneco({ fase, assa }: { fase: AgenteNaFase; assa: Assador }) {
   const scene = useThree((s) => s.scene)
   const lara = useMemo(() => { const a = montarAgente('lara'); pegarArma(a, 'pistola'); return a }, [])
-  const sombra = useMemo(() => novaSombraDeChao(), []), luz = useMemo(() => novaLuzVertice(), [])
+  const luz = useMemo(() => novaLuzVertice(), []), sombra = useMemo(() => novaSombraDeChao(luz), [luz])
   const est = useRef({ ativo: false, vida: novaVida(), caido: -1 })
   const jogador = useMemo<Jogador>(() => ({
     nome: 'Lara', p: lara.root.position, lamparina: null,

@@ -88,6 +88,7 @@ interface Props {
   pausado?: boolean // o menu de pausa aberto: o agente não ouve o teclado nem o mouse
   aoMontar?: (c: AgenteNaFase) => void // quem conduz a fase (o roteiro da Demo · Intro) recebe o controle do agente
   rede?: Rede // o teste online: a conexão, quem eu sou e quem é o outro (game/rede)
+  semLuz?: boolean // sem a luz do jogo (Iluminacao): quem chama pinta a própria (o protótipo visual, dev/prototipo)
 }
 
 /** O teste online (docs/teste-online.md): a conexão aberta, o meu modelo e nome, e os do outro jogador. */
@@ -137,7 +138,7 @@ const VER_MAO: PoseMao[] = ['punho', 'aberta', 'apontar']
 
 const amortece = (de: number, para: number, k: number, dt: number) => de + (para - de) * (1 - Math.exp(-k * dt))
 
-export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, portas, onTravado, onDica, onMira, onEscuro, onHud, onSair, aoMontar, rede, onPausa, pausado = false }: Props) {
+export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, portas, onTravado, onDica, onMira, onEscuro, onHud, onSair, aoMontar, rede, onPausa, pausado = false, semLuz = false }: Props) {
   const { camera, gl, scene } = useThree()
   const { sensibilidade } = useSettings()
   // o mundo (colisão) e as portas como o mapa diz que começam
@@ -147,11 +148,11 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     return m
   }, [chunks, levels, portas, semChao])
   // o agente já com a pistola na mão
-  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, ARMAS_DO_COMECO[0]); montarLamparina(a); montarProteluz(a); return a }, []), sombra = useMemo(() => novaSombraDeChao(), [])
+  const agente = useMemo(() => { const a = montarAgente(rede?.modelo); pegarArma(a, ARMAS_DO_COMECO[0]); montarLamparina(a); montarProteluz(a); return a }, []), luzAgente = useMemo(() => novaLuzVertice(), []), sombra = useMemo(() => novaSombraDeChao(luzAgente), [luzAgente])
 
   // a luz assada de onde o agente está (as lâmpadas sem sombra e as janelas), tirada de novo a cada poucos quadros
   const listaDeBlocos = useMemo(() => Object.values(chunks), [chunks])
-  const assa = useMemo(() => assadorDe(listaDeBlocos), [listaDeBlocos]), luzAgente = useMemo(() => novaLuzVertice(), []), quadro = useRef(0)
+  const assa = useMemo(() => assadorDe(listaDeBlocos), [listaDeBlocos]), quadro = useRef(0)
   const acoes = useMemo(() => new Acoes(), [])
   const balas = useMemo(() => novasBalas(), []), impactos = useMemo(() => novosImpactos(), []) // a bala e o que ela deixa onde bate
   const luzes = useMemo(() => novasLuzes(), []), granadas = useMemo(() => novasGranadas(), []) // a Proteluz: a bola de luz e a explosão; a granada de luz
@@ -611,7 +612,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   // a luz do jogo: a do lugar onde o agente está (as lâmpadas e o luar das janelas são do mapa); e as entidades que o
   // mapa pôs (a aba Entidades do criador): ganham vida aqui, com o controle do agente
   return <>
-    <Iluminacao ambiente={ambiente} areas={areas} em={agente.root.position} />
+    {!semLuz && <Iluminacao ambiente={ambiente} areas={areas} em={agente.root.position} />}
     <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} />
     <Entulhos chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     <Rachadas chunks={listaDeBlocos} fase={naFase} rede={rede?.con} portas={portas} />

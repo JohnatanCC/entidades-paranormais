@@ -25,6 +25,7 @@ export interface Mundo {
   abertas: Set<string> // os ids das portas abertas agora
   semChao: boolean // o térreo só tem chão onde há piso (o mapa do submundo): a beirada segura (temChao)
   bloqueios: Bloqueio[] // o que o roteiro de uma fase põe e tira (o tornado que fecha a arena): círculos que seguram o agente
+  terreno?: (x: number, z: number) => number // o chão ao ar livre com relevo (o protótipo visual): o térreo segue esta altura, não o 0
 }
 
 /** Um círculo que segura o agente enquanto está ativo (o tornado da Demo · Intro). */
@@ -100,7 +101,7 @@ export function temChao(m: Mundo, x: number, z: number, y: number): boolean {
 export function chaoEm(m: Mundo, x: number, z: number, y: number): number | null {
   let melhor: number | null = null
   const ok = (h: number) => { if (h <= y + PASSO && (melhor === null || h > melhor)) melhor = h }
-  ok(0) // o térreo é chão em toda parte
+  ok(m.terreno ? m.terreno(x, z) : 0) // o térreo é chão em toda parte (com relevo, na altura do terreno)
   const fx = Math.floor(x), fz = Math.floor(z)
   for (let L = 1; L < m.levels; L++) if (m.pisos.has(`${L}_${fx}_${fz}`)) ok(L * LEVEL_H)
   for (const s of m.escadas) { const h = alturaNaEscada(s, x, z); if (h !== null) ok(h) }

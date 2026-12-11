@@ -60,7 +60,7 @@ export function materialDe(nome: string, corte = false): THREE.MeshStandardMater
     // e a luz assada das lâmpadas, que o Baixo e o Médio usam no lugar das de verdade (render/assada.ts)
     // o brilho da textura (o catálogo diz): quanto mais brilho, menos áspera a superfície e mais nítido o reflexo da luz
     const def = TEXTURAS[nome]
-    m = aplicarRelevo(aplicarAssada(new THREE.MeshStandardMaterial({ map, color: cor ?? (map ? '#ffffff' : '#ff00ff'), roughness: asperezaDe(nome), metalness: def?.metal ? 0.6 : 0, vertexColors: true })))
+    m = aplicarFosco(aplicarRelevo(aplicarAssada(new THREE.MeshStandardMaterial({ map, color: cor ?? (map ? '#ffffff' : '#ff00ff'), roughness: asperezaDe(nome), metalness: def?.metal ? 0.6 : 0, vertexColors: true }))))
     if (corte) aplicarCorte(m)
     if (relevoAtual !== 'nao' && map) { m.normalMap = relevoDe(nome); comFundo(m, relevoAtual === 'fundo') }
     materiais.set(chave, m)
@@ -68,8 +68,31 @@ export function materialDe(nome: string, corte = false): THREE.MeshStandardMater
   return m
 }
 
-/** As texturas no nível de qualidade: brilho = os materiais refletem a luz conforme o catálogo (sem ele, tudo quase
- *  fosco); filtro = a nitidez das texturas vistas de lado; relevo = o relevo das texturas (render/relevo.ts). Vale para os materiais já criados
+// Sem o reflexo (o recurso "Reflexo dos materiais" desligado, o Médio desde 11/dez): o cenário fica só com a luz difusa,
+// a mesma conta do material com reflexo menos o brilho especular de cada luz (o reflexo do ambiente já era zero: não
+// há mapa de ambiente). É a conta mais cara de cada pixel da parede e do piso, e a parede enche a tela quando o agente
+// chega perto (11/dez: era a queda de quadros perto das lâmpadas).
+const FOSCO = `
+#ifdef FOSCO
+void RE_Direct_Fosco( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Fosco
+#undef RE_IndirectSpecular
+#endif`
+function aplicarFosco(m: THREE.MeshStandardMaterial) {
+  const prev = m.onBeforeCompile
+  m.onBeforeCompile = (s, r) => {
+    prev.call(m, s, r)
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + FOSCO)
+  }
+  if (!comBrilho) m.defines = { ...m.defines, FOSCO: '' }
+  return m
+}
+
+/** As texturas no nível de qualidade: brilho = os materiais refletem a luz conforme o catálogo (sem ele, o cenário fica
+ *  fosco: só a luz difusa, mais leve); filtro = a nitidez das texturas vistas de lado; relevo = o relevo das texturas (render/relevo.ts). Vale para os materiais já criados
  *  e para os próximos. */
 let comBrilho = true, filtroAtual = 4, relevoAtual: Relevo = 'nao'
 export function ajustarMateriais(brilho: boolean, filtro: number, relevo: Relevo) {
@@ -77,6 +100,7 @@ export function ajustarMateriais(brilho: boolean, filtro: number, relevo: Relevo
   for (const [chave, m] of materiais) {
     const nome = chave.split('|')[0], normal = relevo !== 'nao' && m.map ? relevoDe(nome) : null
     m.roughness = asperezaDe(nome)
+    if (('FOSCO' in (m.defines ?? {})) === brilho) { const d = { ...m.defines }; if (brilho) delete d.FOSCO; else d.FOSCO = ''; m.defines = d; m.needsUpdate = true }
     if (m.normalMap !== normal) { m.normalMap = normal; m.needsUpdate = true } // o programa muda (com e sem relevo)
     comFundo(m, relevo === 'fundo' && !!normal)
   }

@@ -117,7 +117,7 @@ cada nível e a linha em `OPCOES` (ela aparece sozinha nas configurações). A t
 | Nível | Resolução (pixels por ponto da tela) | Passada final (cor, vinheta) | Bloom | Suavização das bordas | Lâmpadas no cenário | Sombras |
 | --- | --- | --- | --- | --- | --- | --- |
 | Baixo (celular) | até 1 | não | não | a da tela | assadas | não |
-| Médio | até 1,5 | sim | a partir de 1/4 da tela, 4 níveis | na passada final | mistas (de verdade a 1 com sombra) | a lua e 1 lâmpada |
+| Médio | até 1,5 | sim | a partir de 1/4 da tela, 4 níveis | na passada final | todas assadas | a lua e as falsas das lâmpadas (11/dez) |
 | Alto | até 2 | sim | a partir de 1/2 da tela, 5 níveis | na passada final | mistas (de verdade a 1 com sombra) | a lua e 1 lâmpada, com a borda macia |
 
 **As bordas suaves são feitas na passada final desde 19/nov** (`render/passeFinal.ts`, o FXAA curto: onde os vizinhos
@@ -170,10 +170,25 @@ vale até recarregar a página.
    - **3a. A sombra de canto.** ✅ (11/nov) O escurecimento macio dos cantos, calculado ao montar a malha.
    - **3b. A luz das lâmpadas assada.** ✅ (11/nov) No Baixo e no Médio, com as paredes bloqueando.
 4. **Sombras em tempo real.** ✅ (11/nov) No Médio (a lua e 1 lâmpada) e no Alto (a lua e 3 lâmpadas; desde 19/nov, 1 no Alto e 3 no Ultra).
+   **A sombra falsa** (11/dez; o Médio vem com ela desde então, no lugar da sombra de 1 lâmpada): a lâmpada sem sombra de verdade
+   faz uma mancha comprida no chão, dos pés do personagem para o lado contrário dela (`src/game/corpo/sombraDeChao.ts`).
+   A lâmpada é a mais forte da amostra de luz do personagem, que já conta as paredes; mais longe dela, a mancha fica
+   mais comprida e mais clara; a troca de lâmpada é suave. Custa um quadrado por personagem. Vale em todos os níveis,
+   no Baixo também. Nas configurações, "Sombra das lâmpadas: Só as falsas" tira a de verdade. Medido na instalação
+   (Médio, janela do painel): refazer a sombra de verdade custa de 1,2 a 1,9 ms, de 3 a 4 vezes o desenho da cena, e
+   no Médio isso acontece a cada 2 quadros; a luz dela nos materiais quase não pesa. Limites: só a lâmpada mais forte
+   faz sombra falsa; os móveis não fazem; no degrau da escada ou contra uma parede a mancha não dobra.
 5. **Materiais.** **5a ✅ (11/nov)** o brilho de cada textura: o catálogo (`src/maps/textures.ts`) diz o `brilho` de 0
    (fosca) a 1 (polida) e se é `metal`; mármore, azulejo e ladrilho refletem a luz, tapete, reboco e grama não. Sem
    custo (é um número do material). Só as luzes de verdade fazem reflexo (o luar, o preenchimento e as lâmpadas com
    sombra): aparece no Médio e no Alto, quase nada no Baixo. Os móveis e os personagens não entraram.
+   **O cenário fosco** (11/dez): com o recurso desligado, o Baixo e o Médio, o cenário fica só com a luz difusa (o
+   define `FOSCO` em `src/render/materiais.ts`: a mesma conta, sem o brilho especular de cada luz). Era a conta mais cara
+   de cada pixel de parede e piso, e de perto a parede enche a tela: era a queda de quadros perto das lâmpadas. Junto,
+   o corte das paredes do editor (`src/render/corte.ts`) só entra no desenho quando está ligado: o `discard`, mesmo sem
+   rodar, fazia a placa pintar as paredes escondidas. Medido na instalação, colado numa lâmpada, em 1920 × 1080,
+   alternando quadro a quadro: a cena de 8,2 para 6,2 ms; a foto sai igual. Medido junto: o bloom custa uns 0,9 ms e
+   não muda com a distância; as bordas suaves, 0,9 ms; só limpar a imagem de 16 bits, 1,35 ms.
    **5b e 5c ✅ (11/nov)** o relevo das texturas do cenário (`src/render/relevo.ts`), o recurso "Relevo" das
    configurações: Não, Na luz ou De verdade. O Ultra vem com "De verdade"; os outros níveis, sem (ajustável em qualquer
    um). Ninguém pinta nada: o relevo sai da própria imagem quando ela carrega (o claro sobe, o escuro afunda: o

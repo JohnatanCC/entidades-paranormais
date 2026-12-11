@@ -12,10 +12,13 @@ import { ASSADA } from './assada'
 
 /** Uma lâmpada acesa do mapa: onde, a cor, a força, o alcance, o número (luzAssada.ts) e se falha. */
 export interface Lampada { pos: THREE.Vector3; cor: THREE.Color; forca: number; alcance: number; id: number; falha: boolean }
-const lampadas = new Set<Lampada>()
+const lampadas = new Set<Lampada>(), porId = new Map<number, Lampada>()
 
 /** Uma lâmpada do mapa entrou na cena (devolve como tirar). */
-export function lampadaNaCena(l: Lampada) { lampadas.add(l); return () => { lampadas.delete(l) } }
+export function lampadaNaCena(l: Lampada) { lampadas.add(l); porId.set(l.id, l); return () => { lampadas.delete(l); if (porId.get(l.id) === l) porId.delete(l.id) } }
+
+/** A lâmpada acesa com este número (o da amostra da luz assada: maps/luzAssada.ts), para a sombra falsa. */
+export const lampadaPorId = (id: number) => porId.get(id)
 
 // as luzes de verdade (as das sombras) e a lâmpada que cada uma está fazendo agora
 let fila: { luz: THREE.PointLight; lampada: Lampada | null }[] = []
