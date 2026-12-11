@@ -2,17 +2,17 @@
 // noite do CROS, para ver como ficaria. A luz é pintada no shader com regras de pintor: o luar frio e o céu azul, o
 // âmbar de poucas lâmpadas, e o ar entre o olho e cada coisa (a névoa) que empalidece o longe, mais clara na direção da
 // lua e mais grossa rente ao chão.
-// O three.js só entra para as sombras: o material é um Lambert com uma luz só (a lua, branca, força π) e a normal
-// trocada pela direção dela, então o que ele calcula (outgoingLight.g) é quanto luar chega no ponto, de 0 a 1: a
-// sombra. A pintura é nossa. Fica no Modo desenvolvedor, fora do jogo.
+// A sombra da lua também é nossa (13/dez, sombra.ts): tirada uma vez ao abrir, lida num pixel. O material ainda é um
+// Lambert (a base dos remendos), mas a luz dele não entra na cor. Fica no Modo desenvolvedor, fora do jogo.
 // A névoa "volumétrica" (11/dez, no clima do Silent Hill) sem marchar raios, em três camadas baratas: os bancos que
 // andam com o vento (um ruído na densidade), o halo das lâmpadas (a luz que o ar espalha no caminho do olho, numa conta
 // fechada por lâmpada) e os planos de névoa em volta da câmera (nevoa.ts).
 import * as THREE from 'three'
-import { LUA } from '../../maps/ambientes'
 
 const RUIDO = 256 // o lado da textura do ruído
-export const DIR_LUA = new THREE.Vector3(...LUA).normalize()
+// a lua do protótipo (12/dez, a pedido: um pouco mais baixa): o mesmo rumo da do jogo (LUA, maps/ambientes.ts), a 28° do
+// horizonte em vez de 38°. O luar vem de lá também: um pouco mais deitado
+export const DIR_LUA = new THREE.Vector3(-0.508, 0.469, -0.722).normalize()
 const lin = (hex: string, k = 1) => new THREE.Color(hex).multiplyScalar(k)
 
 /** As cores e os números do ar (as cores já em luz linear). */
@@ -35,6 +35,11 @@ export const NEVOAS = {
   densa: { nome: 'Densa (Silent Hill)', nevoa: lin('#182640'), nevoaLua: lin('#3d5a8e'), densidade: 0.085, rasteira: [0.22, 2.2], halo: 0.08, planos: 0.38, ceu: 0.32, chao: [1.6, 0.42] },
 }
 export type Nevoa = keyof typeof NEVOAS
+/** O dia (13/dez, a pedido: para ver as sombras): o sol no lugar da lua, no mesmo ponto do céu; o céu e a névoa claros. */
+export const DIA = {
+  sol: lin('#fff0d8', 2.6), ceu: lin('#8fb0e8', 0.75), contorno: lin('#fff4e0', 0.35),
+  nevoa: lin('#a9bdd6'), nevoaSol: lin('#f3e6d0'), densidade: 0.008, zenite: '#3f78c8',
+}
 /** As três camadas, para ligar e desligar e ver o que cada uma soma. */
 export interface Camadas { bancos: boolean; halo: boolean; planos: boolean; chao: boolean; grama: boolean }
 
@@ -68,26 +73,48 @@ export function novoAr(): Ar {
     uVento: { value: new THREE.Vector2(...AR.vento) }, uBancos: { value: 1 }, uHalo: { value: 0 }, uPlanos: { value: 0 }, uCeuNevoa: { value: 0.06 },
     uChao: { value: new THREE.Vector2(0, 0.4) }, // a névoa do chão: a densidade rente ao chão e a altura (m) em que ela cai a 37%
     uLimpa: { value: new THREE.Vector2(0, 0) },
+    // a sombra da lua, tirada uma vez (sombra.ts); até lá, uma textura de um pixel no luar
+    tSombra: { value: semSombra() }, uSombraM: { value: new THREE.Matrix4() }, uSombraProf: { value: 1 },
     uAgente: { value: new THREE.Vector3(0, -999, 0) }, // onde o Matheus pisa: a grama abre (grama.ts) // a bolha de ar limpo da lamparina: o raio (m) e o quanto limpa (0..1)
   }
   return { u, lampadas, cores }
 }
 
-/** Troca o clima da névoa e liga as camadas (só uniforms: nenhum material recompila). */
-export function aplicarNevoa(ar: Ar, qual: Nevoa, c: Camadas) {
+/** Um pixel no luar: a sombra antes de ser tirada. */
+function semSombra() {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255]), 1, 1, THREE.RGFormat, THREE.UnsignedByteType)
+  t.needsUpdate = true
+  return t
+}
+
+/** Troca o clima da névoa e liga as camadas (só uniforms: nenhum material recompila); de dia, o sol e o ar claro. */
+export function aplicarNevoa(ar: Ar, qual: Nevoa, c: Camadas, dia = false) {
   const n = NEVOAS[qual]
-  ;(ar.u.uNevoa.value as THREE.Color).copy(n.nevoa); (ar.u.uNevoaLua.value as THREE.Color).copy(n.nevoaLua)
-  ar.u.uDensidade.value = n.densidade; (ar.u.uRasteira.value as THREE.Vector2).set(n.rasteira[0], n.rasteira[1])
+  ;(ar.u.uNevoa.value as THREE.Color).copy(dia ? DIA.nevoa : n.nevoa); (ar.u.uNevoaLua.value as THREE.Color).copy(dia ? DIA.nevoaSol : n.nevoaLua)
+  ar.u.uCorLua.value = dia ? DIA.sol : AR.lua; ar.u.uCorCeu.value = dia ? DIA.ceu : AR.ceu; ar.u.uContorno.value = dia ? DIA.contorno : AR.contorno
+  ar.u.uDensidade.value = dia ? DIA.densidade : n.densidade; (ar.u.uRasteira.value as THREE.Vector2).set(dia ? 0 : n.rasteira[0], n.rasteira[1])
   ar.u.uCeuNevoa.value = n.ceu // até que altura do céu a névoa cobre (o seno do ângulo)
-  ;(ar.u.uChao.value as THREE.Vector2).set(c.chao ? n.chao[0] : 0, n.chao[1])
+  ;(ar.u.uChao.value as THREE.Vector2).set(c.chao && !dia ? n.chao[0] : 0, n.chao[1]) // de dia, o ar limpo: sem a névoa do chão, os planos e o halo
   if (ar.grama) ar.grama.visible = c.grama
-  ar.u.uBancos.value = c.bancos ? 1 : 0; ar.u.uHalo.value = c.halo ? n.halo : 0; ar.u.uPlanos.value = c.planos ? n.planos : 0
+  ar.u.uBancos.value = c.bancos ? 1 : 0; ar.u.uHalo.value = c.halo && !dia ? n.halo : 0; ar.u.uPlanos.value = c.planos && !dia ? n.planos : 0
 }
 
 /** O que todo material pintado divide: o ar, as lâmpadas, a luz e o ruído. */
 export const GLSL_AR = /* glsl */ `
 uniform float uT; uniform vec3 uLua, uCorLua, uCorCeu, uContorno, uNevoa, uNevoaLua; uniform float uDensidade; uniform vec2 uRasteira;
+uniform sampler2D tSombra; uniform mat4 uSombraM; uniform float uSombraProf;
 uniform vec4 uLampada[5]; uniform vec3 uCorLampada[5]; uniform vec2 uVento; uniform float uBancos, uHalo, uPlanos, uCeuNevoa; uniform vec2 uLimpa, uChao; uniform sampler2D tRuido;
+// a sombra da lua (sombra.ts): 1 no luar, 0 na sombra. vies (m): o quanto o ponto pode ficar atrás da superfície que a
+// sombra gravou sem se sombrear (a própria superfície). Um pixel só, sem suavizar: a borda em degraus, como pintada
+float sombraLua(vec3 p, float vies) {
+  vec3 s = (uSombraM * vec4(p, 1.0)).xyz;
+  if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThan(s.xy, vec2(1.0)))) return 1.0;
+  vec2 rg = texture2D(tSombra, s.xy).rg;
+  return step(s.z - vies / uSombraProf, (rg.r * 65280.0 + rg.g * 255.0) / 65535.0);
+}
+// o ponto de um pixel da superfície: preso na grade de 32 por metro das texturas (a sombra muda de pixel em pixel) e
+// um pouco para fora dela, na normal
+float sombraDoPixel(vec3 mundo, vec3 n) { return sombraLua((floor(mundo * 32.0) + 0.5) / 32.0 + n * 0.06, 0.04); }
 float sorteio(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // o ruído suave: os valores da grade vêm de uma textura (uma leitura no lugar de quatro senos, 11/dez); a leitura no
 // ponto suavizado (i + f suave) faz a própria placa misturar os quatro cantos, igual à conta à mão
@@ -177,20 +204,23 @@ vec3 pintar(vec3 base, vec3 mundo, vec3 n, float sombra) {
 }
 `
 
-/** Um material pintado: o Lambert serve só para a sombra (outgoingLight.g); `cor` é o GLSL que dá a cor-base, com
+/** Um material pintado: o Lambert é só a base (a sombra vem de sombraLua); `cor` é o GLSL que dá a cor-base, com
  *  vMundo (o ponto no mundo), n (a normal no mundo) e vUvM (o UV do modelo) à mão, e termina em `vec3 base = ...;`. */
-export function pintado(ar: Ar, o: { chave: string; cor: string; pars?: string; extra?: Record<string, THREE.IUniform>; arNoVertice?: boolean }) {
+export function pintado(ar: Ar, o: { chave: string; cor: string; pars?: string; extra?: Record<string, THREE.IUniform>; arNoVertice?: boolean; mexe?: string; depois?: string }) {
   const m = new THREE.MeshLambertMaterial()
+  // depois (12/dez): o GLSL que ainda muda a cor pronta (outgoingLight), com base à mão: os olhos acesos do corvo
   // arNoVertice (o chão, 11/dez): a névoa, o halo e a manta contados nos vértices, não em cada pixel. Só para malha fina
-  // (o chão tem um vértice por metro; a névoa é macia): o pixel fica com a textura e as lâmpadas
-  const vert = o.arNoVertice ? GLSL_AR + 'varying vec3 vArK, vArC;\n' : ''
+  // (o chão tem um vértice por metro; os modelos do Blender, faces de até 1 m: 12/dez; a névoa é macia): o pixel fica com a textura e as lâmpadas
+  // mexe (12/dez): uma conta que move os vértices (as flores que balançam), antes de virar mundo; vê uT, uVento e pars
+  const vert = (o.arNoVertice ? GLSL_AR + 'varying vec3 vArK, vArC;\n' : o.mexe ? 'uniform float uT; uniform vec2 uVento;\n' : '') + (o.mexe ? o.pars ?? '' : '')
   const naPonta = o.arNoVertice ? '\n  arAfim(vMundo, vArK, vArC);' : ''
   const fim = o.arNoVertice
-    ? 'outgoingLight = base * (luzDoCeu(vMundo, n, outgoingLight.g) + lampadas(vMundo, n)) * vArK + vArC;'
-    : 'outgoingLight = pintar(base, vMundo, n, outgoingLight.g);'
+    ? 'outgoingLight = base * (luzDoCeu(vMundo, n, sombraDoPixel(vMundo, n)) + lampadas(vMundo, n)) * vArK + vArC;'
+    : 'outgoingLight = pintar(base, vMundo, n, sombraDoPixel(vMundo, n));'
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, ar.u, o.extra)
     s.vertexShader = vert + 'varying vec3 vMundo; varying vec3 vNm; varying vec2 vUvM;\n' + s.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.mexe ?? ''))
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vNm = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz);')
       .replace('#include <project_vertex>', `#include <project_vertex>
   vec4 pm = vec4(transformed, 1.0);
@@ -200,7 +230,7 @@ export function pintado(ar: Ar, o: { chave: string; cor: string; pars?: string; 
   vMundo = (modelMatrix * pm).xyz; vUvM = uv;${naPonta}`)
     s.fragmentShader = GLSL_AR + (o.arNoVertice ? 'varying vec3 vArK, vArC;\n' : '') + 'varying vec3 vMundo; varying vec3 vNm; varying vec2 vUvM;\n' + (o.pars ?? '') + s.fragmentShader
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = directionalLights[0].direction;')
-      .replace('#include <opaque_fragment>', `vec3 n = normalize(vNm);\n  ${o.cor}\n  ${fim}\n  #include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', `vec3 n = normalize(vNm);\n  ${o.cor}\n  ${fim}\n  ${o.depois ?? ''}\n  #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => o.chave
   return m

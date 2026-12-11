@@ -1,6 +1,6 @@
 // A grama do protótipo (11/dez): tufos em pixel só em volta da câmera, uma malha de cópias só (uma chamada de desenho).
 // - Cada tufo são dois planos cruzados com uma textura pintada em pixel (32 por metro, como o cenário): folhas de
-//   alturas e verdes diferentes, umas secas.
+//   alturas e verdes diferentes, umas secas; 4 tufos diferentes (o sorteio de cada um escolhe).
 // - Os tufos ficam numa grade fixa no mundo (com um sorteio por casa). A lista é refeita quando a câmera anda 2 m, mas
 //   o que aparece e some é contado no shader a cada quadro, pela distância: nada salta (11/dez, a pedido: a troca a
 //   10 m e de 2 em 2 m aparecia muito).
@@ -26,23 +26,43 @@ const NIVEL: Record<string, { raio: number; perto: number; espaco: number }> = {
 }
 const MAX = Math.ceil(Math.PI * ((NIVEL.ultra.raio + REFAZ) / NIVEL.ultra.espaco) ** 2 * 0.75)
 
-/** O tufo pintado em pixel: 16 × 16 (meio metro), as folhas do escuro na base ao claro na ponta; umas secas. */
+/** Os tufos pintados em pixel (12/dez, na fórmula das texturas dos objetos): 4 tufos de 16 × 16 (meio metro) lado a lado
+ *  (o verde cheio, o misturado com seco, o alto com sementes, o baixo e escuro). Cada folha tem largura (2 px na base,
+ *  1 na ponta), o lado de cá claro e o de lá escuro, o seu tom; as de trás mais escuras, as da frente por cima; a base
+ *  escura (a sombra do tufo). */
+const VARIANTES = 4
 function textura() {
-  const W = 16, d = new Uint8Array(W * W * 4)
+  const W = 16, d = new Uint8Array(W * VARIANTES * W * 4)
   let s = 11
   const sorte = () => (s = (s * 16807) % 2147483647) / 2147483647
-  const verde = [[30, 46, 26], [44, 66, 32], [60, 88, 40], [80, 108, 48], [98, 122, 56]]
-  const seca = [[52, 50, 30], [78, 72, 40], [104, 94, 52], [124, 112, 62], [136, 122, 70]]
-  for (let f = 0; f < 11; f++) {
-    const x0 = 1 + sorte() * 13, h = 5 + Math.floor(sorte() * 11), curva = (sorte() - 0.5) * 0.7, tons = sorte() < 0.2 ? seca : verde
-    for (let y = 0; y < h; y++) {
-      const x = Math.round(x0 + curva * y * 0.6)
-      if (x < 0 || x >= W) break
-      const c = tons[Math.min(4, Math.floor((y / h) * 5))], k = (y * W + x) * 4 // a linha 0 é a de baixo (a base do tufo)
-      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255
-    }
+  const verde = [[22, 34, 22], [34, 52, 28], [48, 72, 36], [64, 92, 44], [84, 112, 52], [104, 128, 60]]
+  const seca = [[46, 40, 26], [66, 58, 34], [90, 80, 44], [112, 98, 54], [132, 116, 64], [150, 132, 76]]
+  const pinta = (v: number, x: number, y: number, c: number[]) => {
+    if (x < 0 || x >= W || y < 0 || y >= W) return
+    const k = (y * W * VARIANTES + v * W + x) * 4 // a linha 0 é a de baixo (a base do tufo)
+    d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255
   }
-  const t = new THREE.DataTexture(d, W, W, THREE.RGBAFormat)
+  const QUANTAS = [13, 12, 9, 15], ALTURA = [[6, 15], [5, 14], [9, 16], [3, 8]], SECAS = [0.08, 0.45, 0.25, 0.05]
+  for (let v = 0; v < VARIANTES; v++) {
+    const n = QUANTAS[v]
+    for (let f = 0; f < n; f++) {
+      const atras = f < n / 2 // as primeiras ficam atrás: mais escuras, as da frente pintam por cima
+      const x0 = 2 + sorte() * 12, h = ALTURA[v][0] + Math.floor(sorte() * (ALTURA[v][1] - ALTURA[v][0]))
+      const curva = (sorte() - 0.5) * 0.9, tons = sorte() < SECAS[v] ? seca : verde, tom = Math.floor(sorte() * 2) - (atras ? 1 : 0)
+      for (let y = 0; y < h; y++) {
+        const x = Math.round(x0 + curva * y * y / h)
+        const i = Math.max(0, Math.min(5, Math.floor((y / h) * 4) + 1 + tom))
+        if (y < h * 0.5) { pinta(v, x, y, tons[i]); pinta(v, x + 1, y, tons[Math.max(0, i - 2)]) } // a folha larga: o lado claro e o escuro
+        else pinta(v, x, y, tons[Math.min(5, i + (y === h - 1 ? 1 : 0))]) // a ponta fina, clara
+      }
+      if (v === 2 && !atras && h > 12 && sorte() < 0.6) { // a semente no alto
+        const x = Math.round(x0 + curva * h)
+        pinta(v, x, h, seca[5]); pinta(v, x, h + 1, seca[4]); pinta(v, x - 1, h, seca[3])
+      }
+    }
+    for (let x = 0; x < W; x++) { const k = (v * W + x) * 4; if (d[k + 3]) { d[k] *= 0.6; d[k + 1] *= 0.6; d[k + 2] *= 0.6 } } // a base, na sombra
+  }
+  const t = new THREE.DataTexture(d, W * VARIANTES, W, THREE.RGBAFormat)
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true
   return t
 }
@@ -55,7 +75,7 @@ function sorteio(a: number, b: number, k: number) {
 }
 
 const VERT = /* glsl */ `uniform vec3 uAgente; uniform vec3 uGrama; // uGrama: o perto, o raio e o quanto fica na borda
-attribute float aSorte;
+attribute float aSorte; attribute float aVariante;
 varying vec2 vUv; varying vec3 vA, vB;
 void main() {
   vec3 pe = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -77,8 +97,8 @@ void main() {
   vec3 n = vec3(0.0, 1.0, 0.0);
   vec3 lamp = lampadas(mundo.xyz, n), k;
   arAfimL(mundo.xyz, lamp, k, vB);
-  vA = (luzDoCeu(mundo.xyz, n, 1.0) + lamp) * k;
-  vUv = uv;
+  vA = (luzDoCeu(mundo.xyz, n, sombraLua(pe + vec3(0.0, 0.15, 0.0), 0.2)) + lamp) * k; // a sombra da lua: o tufo inteiro de uma vez
+  vUv = vec2((uv.x + aVariante) / 4.0, uv.y);
   gl_Position = projectionMatrix * viewMatrix * mundo;
 }`
 const FRAG = /* glsl */ `uniform sampler2D tTufo; varying vec2 vUv; varying vec3 vA, vB;
@@ -104,8 +124,8 @@ export function montarGrama(ar: Ar, ehGrama: (x: number, z: number) => boolean, 
     vertexShader: GLSL_AR + VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
   })
 
-  const sortes = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1)
-  geo.setAttribute('aSorte', sortes)
+  const sortes = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1), variantes = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1)
+  geo.setAttribute('aSorte', sortes); geo.setAttribute('aVariante', variantes)
   const malha = new THREE.InstancedMesh(geo, mat, MAX)
   malha.name = 'grama'; malha.frustumCulled = false; malha.count = 0
 
@@ -130,11 +150,11 @@ export function montarGrama(ar: Ar, ehGrama: (x: number, z: number) => boolean, 
         if (sorte - 0.12 > fica || !ehGrama(x, z)) continue
         const esc = 0.7 + 0.7 * sorteio(gx, gz, 3)
         q.setFromAxisAngle(Y, sorteio(gx, gz, 4) * Math.PI)
-        sortes.setX(i, sorte)
+        sortes.setX(i, sorte); variantes.setX(i, Math.floor(sorteio(gx, gz, 7) * VARIANTES))
         malha.setMatrixAt(i++, m.compose(p.set(x, altura(x, z) - 0.02, z), q, t.set(esc, esc * (0.8 + 0.5 * sorteio(gx, gz, 5)), esc)))
       }
     }
-    malha.count = i; malha.instanceMatrix.needsUpdate = true; sortes.needsUpdate = true
+    malha.count = i; malha.instanceMatrix.needsUpdate = true; sortes.needsUpdate = true; variantes.needsUpdate = true
   }
 
   return { malha, atualizar, descartar: () => { geo.dispose(); mat.dispose(); tufo.dispose(); malha.dispose() } }

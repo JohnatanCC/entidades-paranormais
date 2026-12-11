@@ -28,6 +28,14 @@ o porão, o rádio de galena e a gaiola é da ideia de 17/nov e **vale só onde 
   cerca** de ferro (com poleiros), as **lápides** e **estátuas de anjo**, a **cova aberta** com o caixão, e os **postes de
   luz** apagados. O centro livre e as bordas cheias são o que a luta precisa; o apagão é a luz do cemitério caindo e a
   lamparina virando a única.
+- **A igreja no meio** (decidido em 12/dez, no protótipo visual; muda a arena acima): no meio do cemitério, uma **igreja
+  grande**, espaçosa por dentro, com um **jardim** dos lados e em volta (arbustos, flores, estátuas). Por dentro ela é o
+  **túmulo do Mestre**: o jogador abre o túmulo e acha **o crucifixo dourado**; aí **os corvos quebram as janelas** e o
+  atacam, forçando-o a sair; **no topo da igreja está o Mestre disfarçado** (o corvo pousado, `disfarce.ts`), e vem a
+  introdução dele e a luta. A luta fica **em volta da igreja**, no jardim e nos lados, que têm espaço (a clareira livre do
+  meio deixa de existir). O mausoléu grande fica a oeste, onde estava; a capela em ruínas sai (a igreja toma o lugar dela na cena). As referências chegaram (12/dez: por fora, os detalhes, por dentro, o túmulo e o
+  crucifixo, o jardim e a vista de cima); a igreja está montada no protótipo visual (`docs/prototipo-visual.md`), feita
+  em lotes: a casca com os vitrais à parte (o inteiro e o quebrado), o interior com o túmulo e o crucifixo, e o jardim.
 - **Para construir (depois do capítulo 1):** a **porta que teletransporta** (um corte para o preto e o agente em outro
   ponto do mapa; as regiões do cemitério ficam **soltas no mesmo mapa**, como o Palacete e o porão da instalação, e a
   decisão de um mapa por capítulo continua); a arena em blocos (cerca, laje, mausoléu, capela e lápides) e a árvore, as

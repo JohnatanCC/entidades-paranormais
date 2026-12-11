@@ -14,6 +14,7 @@ import type { EstadoHud } from '../../game/hud/Hud'
 import type { PortasVivas } from '../../game/world/portas'
 import type { Caixa } from '../../game/world/colisao'
 import { AR, pintado, type Ar } from './ar'
+import type { Corvos } from './corvos'
 
 const INICIO: [number, number, number] = [0.6, 0, 33] // logo depois do portão
 // na cintura e erguida: o alcance da luz, a força e a bolha de ar limpo (o raio em m e o quanto limpa)
@@ -25,14 +26,16 @@ export interface Tela {
   onEscuro: (e: number) => void; onHud: (e: EstadoHud) => void; onSair: () => void
 }
 
-export function Passeio({ ar, caixas, terreno, pular, tela }: { ar: Ar; caixas: Caixa[]; terreno: (x: number, z: number) => number; pular: THREE.Object3D[]; tela: Tela }) {
+export function Passeio({ ar, caixas, terreno, pular, tela, corvos }: { ar: Ar; caixas: Caixa[]; terreno: (x: number, z: number) => number; pular: THREE.Object3D[]; tela: Tela; corvos: Corvos | null }) {
   const scene = useThree((s) => s.scene)
   const portas = useMemo<PortasVivas>(() => new Map(), [])
   const fase = useRef<AgenteNaFase | null>(null)
-  const aoMontar = useMemo(() => (c: AgenteNaFase) => { c.mundo.caixas.push(...caixas); c.mundo.terreno = terreno; fase.current = c }, [caixas, terreno])
+  // os corvos (corvos.ts) entram nos alvos: a bala passa por eles, mas avisa (o tiro mata, o tiro perto assusta)
+  const aoMontar = useMemo(() => (c: AgenteNaFase) => { c.mundo.caixas.push(...caixas); c.mundo.terreno = terreno; if (corvos) c.alvos.push(...corvos.alvos); fase.current = c }, [caixas, terreno, corvos])
 
   // os materiais trocados: o de antes → o pintado (quem dividia um material divide o pintado)
   const trocas = useMemo(() => new Map<THREE.Material, THREE.Material>(), [])
+  useEffect(() => () => corvos?.ouvir(null, false), [corvos])
   useEffect(() => () => {
     trocas.forEach((m) => m.dispose()); trocas.clear()
     ar.lampadas[ar.lampadas.length - 1].set(0, -999, 0, 1) // a lamparina apaga
@@ -40,7 +43,7 @@ export function Passeio({ ar, caixas, terreno, pular, tela }: { ar: Ar; caixas: 
     ;(ar.u.uAgente.value as THREE.Vector3).set(0, -999, 0)
   }, [ar, trocas])
 
-  const proxima = useRef(0)
+  const proxima = useRef(0), bala = useRef<THREE.Object3D | null>(null), balaAntes = useRef(false)
   useFrame((s) => {
     // a cada meio segundo, o que entrou na cena (a arma trocada, a Lara) ganha o material pintado
     if (s.clock.elapsedTime >= proxima.current) {
@@ -61,6 +64,11 @@ export function Passeio({ ar, caixas, terreno, pular, tela }: { ar: Ar; caixas: 
         o.material = novo
       })
     }
+    // os corvos: onde ele está e se atirou agora (a bala nasceu: o grupo das balas acabou de aparecer)
+    const balas = (bala.current ??= scene.getObjectByName('balas') ?? null)?.children[0]
+    const voando = !!balas?.visible
+    if (corvos && fase.current) corvos.ouvir(fase.current.agente.root.position, voando && !balaAntes.current)
+    balaAntes.current = voando
     // a lamparina: a quinta lâmpada, onde ela está e o quanto está erguida
     const L = fase.current?.lamparina, i = ar.lampadas.length - 1
     if (!L) return

@@ -1,0 +1,1621 @@
+# Os objetos low poly do cemitério (11/dez): as lápides, as cruzes e a árvore seca, com os mesmos nomes e
+# tamanhos dos do Blockbench (modelos/cemiterio/), para o protótipo trocar um pelo outro.
+# Rodar (sem abrir a janela do Blender), na pasta do projeto:
+#   blender -b --factory-startup -P tools/blender/cemiterio.py -- <pasta das fotos>
+# Grava modelos/lowpoly/<nome>.glb e, se der a pasta, as fotos de cada um (<nome>.png) e a do grupo (grupo.png).
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from estilo import Modelo, atlas, exportar, triangulos  # noqa: E402
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+SAIDA = os.path.join(RAIZ, 'modelos', 'lowpoly')
+
+
+def lapide_reta():
+    m = Modelo('lapide-reta', semente=3)
+    base = m.caixa('pedra', (0, 0, 0.08), (0.88, 0.40, 0.16), facetas=1, torto=0.018)  # a base
+    m.lascar(base, (-0.44, -0.2, 0.16), 0.07)  # a quina da frente lascada
+    m.caixa('pedra-musgo', (0.24, -0.03, 0.165), (0.32, 0.36, 0.05), giro=(0, 0, 8), facetas=1, torto=0.015)  # o musgo na base
+    corpo = m.caixa('pedra', (0, 0, 0.54), (0.70, 0.19, 0.78), giro=(0, 1.5, 0), facetas=1, torto=0.022)  # o corpo, um pouco torto
+    m.lascar(corpo, (-0.35, -0.1, 0.4), 0.05)  # e a beirada do corpo
+    m.caixa('pedra', (0.012, 0, 0.965), (0.80, 0.26, 0.10), giro=(0, 1.5, 0), facetas=1, torto=0.007)  # a cornija
+    m.caixa('pedra', (0.016, 0, 1.04), (0.62, 0.19, 0.08), giro=(0, 1.5, 0), facetas=1, torto=0.005)  # o topo
+    m.caixa('pedra', (-0.06, -0.095, 0.66), (0.36, 0.03, 0.045), torto=0.004, chanfro=0)  # a inscrição: duas linhas em relevo
+    m.caixa('pedra', (-0.06, -0.095, 0.56), (0.26, 0.03, 0.04), torto=0.004, chanfro=0)
+    return m
+
+
+def cruz():
+    m = Modelo('cruz', semente=5)
+    m.caixa('pedra', (0, 0, 0.065), (0.76, 0.56, 0.13), facetas=1, torto=0.018)  # o degrau de baixo
+    m.caixa('pedra', (0, 0, 0.19), (0.50, 0.38, 0.13), facetas=1, torto=0.015)  # o de cima
+    m.caixa('pedra-musgo', (-0.2, 0.12, 0.14), (0.28, 0.25, 0.05), giro=(0, 0, -12), facetas=1, torto=0.012)
+    haste = m.caixa('pedra', (0, 0, 0.89), (0.16, 0.14, 1.28), giro=(0, -2, 0), facetas=1, torto=0.012)  # a haste
+    m.lascar(haste, (0.08, -0.07, 1.52), 0.04)
+    m.caixa('pedra', (-0.01, 0, 1.14), (0.64, 0.15, 0.16), giro=(0, -2, 0), facetas=1, torto=0.012)  # o braço
+    m.caixa('pedra-musgo', (0.0, -0.01, 1.54), (0.18, 0.16, 0.035), facetas=1, torto=0.006)  # o musgo no alto
+    return m
+
+
+def _galho(m, ini, dire, comp, r, nivel, partes, fino=0.008):
+    """Um galho contínuo de `partes` trechos que entortam e afinam; na ponta, se ainda tiver nível, galhos menores."""
+    s = m.sorte
+    p = Vector(ini)
+    d = Vector(dire).normalized()
+    pts, raios = [p.copy()], [r]
+    passo = comp / partes
+    for i in range(partes):
+        d = (d + Vector((s.uniform(-0.3, 0.3), s.uniform(-0.3, 0.3), s.uniform(-0.05, 0.2)))).normalized()
+        p = p + d * passo
+        pts.append(p.copy())
+        raios.append(r * (1 - 0.45 * (i + 1) / partes))
+    acaba = nivel == 0
+    if acaba:
+        raios[-1] = fino  # a ponta fina
+    m.tubo('casca', pts, raios, lados=5 if r > 0.07 else 4, torto=r * 0.06)
+    # galhos finos saindo do meio
+    if nivel >= 1 and partes >= 2:
+        for k in range(1, partes):
+            if s.random() < 0.5:
+                lado = Vector((-d.y, d.x, 0)).normalized() * (1 if s.random() < 0.5 else -1)
+                _galho(m, pts[k], d * 0.3 + lado + Vector((0, 0, 0.6)), comp * 0.35, raios[k] * 0.45, 0, 2, fino)
+    if not acaba:
+        n = 2 if nivel == 1 else 3
+        for k in range(n):
+            a = (k / n) * math.tau + s.uniform(0, 1.2)
+            abre = 0.6 + nivel * 0.12
+            nd = (d + Vector((math.cos(a), math.sin(a), 0)) * abre).normalized()
+            _galho(m, p - d * 0.05, nd, comp * s.uniform(0.6, 0.78), raios[-1] * 0.95, nivel - 1, 3 if nivel > 1 else 2, fino)
+
+
+def _raizes(m, n, alto, raio, longe):
+    s = m.sorte
+    for k in range(n):
+        a = k / n * math.tau + s.uniform(-0.3, 0.3)
+        fora = Vector((math.cos(a), math.sin(a), 0))
+        ponta = fora * s.uniform(longe * 0.7, longe) + Vector((0, 0, -0.06))
+        m.tubo('casca', [Vector((0, 0, alto)), fora * longe * 0.38 + Vector((0, 0, alto * 0.3)), ponta], [raio, raio * 0.6, 0.02],
+               lados=4, torto=0.008)
+
+
+def arvore_seca():
+    m = Modelo('arvore-seca', semente=11)
+    # o tronco: sobe torto até uns 2,6 m e abre em três
+    _galho(m, (0, 0, -0.1), (0.08, 0.05, 1), 2.7, 0.30, 3, 4)
+    # as raízes: tubos que saem do pé e entram no chão
+    _raizes(m, 5, 0.4, 0.15, 0.85)
+    return m
+
+
+def arvore_grande():
+    """A árvore grande e morta (8,9 m), a nordeste da praça: o tronco grosso inclinado, a copa larga de galhos secos, o
+    oco escuro no tronco e as raízes grossas."""
+    m = Modelo('arvore-grande', semente=61)
+    _galho(m, (0, 0, -0.15), (-0.12, -0.12, 1), 3.4, 0.55, 3, 4, fino=0.015)
+    _galho(m, (0.05, 0.02, 1.6), (0.9, 0.3, 0.55), 2.2, 0.2, 1, 3, fino=0.012)  # o galho baixo
+    _raizes(m, 7, 0.7, 0.3, 1.6)
+    oco = m.arco(7, 0, 1.05, 0.17, 0.32, 0, math.tau)[:-1]  # o oco: uma placa escura no tronco, de frente
+    m.perfil('ferro', oco, -0.55, -0.5)
+    return m
+
+
+def toco():
+    """O toco (1 m): o tronco cortado, as farpas em cima, as raízes."""
+    m = Modelo('toco', semente=63)
+    m.tubo('casca', [Vector((0, 0, -0.05)), Vector((0.03, 0, 0.45)), Vector((0.02, 0.02, 0.78))], [0.33, 0.29, 0.27], lados=6, torto=0.02)
+    for k in range(5):  # as farpas: pontas da madeira quebrada
+        a = k / 5 * math.tau + m.sorte.uniform(-0.4, 0.4)
+        base = Vector((math.cos(a) * 0.17, math.sin(a) * 0.17, 0.74))
+        m.tubo('madeira', [base, base + Vector((m.sorte.uniform(-0.05, 0.05), m.sorte.uniform(-0.05, 0.05), m.sorte.uniform(0.12, 0.3)))],
+               [0.09, 0.006], lados=4)
+    _raizes(m, 4, 0.3, 0.13, 0.7)
+    return m
+
+
+def pinheiro():
+    """O pinheiro (7,5 m; são 150 em volta: poucos triângulos): o tronco e cinco andares de copa em cone, tortos."""
+    m = Modelo('pinheiro', semente=65)
+    m.tubo('casca', [Vector((0, 0, 0)), Vector((0, 0, 2.2))], [0.17, 0.13], lados=5, tampa=False)
+    for i, (z0, z1, r) in enumerate(((1.0, 2.5, 1.45), (2.0, 3.6, 1.22), (3.0, 4.6, 1.0), (4.0, 5.6, 0.78), (5.0, 7.5, 0.58))):
+        m.tubo('pinho', [Vector((0, 0, z0)), Vector((0, 0, z1))], [r, 0.03], lados=7, fase=i * 0.45, torto=0.06)
+    return m
+
+
+def cova_aberta():
+    """A cova aberta (1,6 x 2,6 m): o fundo escuro, as bordas de terra revirada e as pedras."""
+    m = Modelo('cova-aberta', semente=67)
+    m.caixa('ferro', (0, 0, 0.02), (1.0, 2.06, 0.04), chanfro=0)  # o fundo, escuro
+    for (cx, cy, lx, ly, h) in ((-0.66, 0, 0.32, 2.44, 0.19), (0.66, 0, 0.32, 2.44, 0.16), (0, 1.16, 1.62, 0.26, 0.19), (0, -1.16, 1.62, 0.26, 0.13)):
+        m.caixa('terra', (cx, cy, h / 2), (lx, ly, h), facetas=1, torto=0.04)
+    for (x, y, g) in ((-0.82, 0.62, 0), (0.75, -0.38, 30), (-0.56, -1.25, 60), (0.62, 1.19, 90)):
+        m.caixa('pedra', (x, y, 0.15), (0.2, 0.16, 0.13), giro=(0, 0, g), facetas=1, torto=0.02)
+    return m
+
+
+def monte_terra():
+    """O monte de terra (1 m) ao lado da cova: quatro camadas tortas e uma pedra."""
+    m = Modelo('monte-terra', semente=69)
+    for (cx, cy, z, lx, ly, h, g) in ((0, 0, 0.15, 1.88, 1.38, 0.31, 0), (0.06, -0.03, 0.45, 1.44, 1.06, 0.3, 15),
+                                     (-0.09, -0.06, 0.71, 0.94, 0.69, 0.27, -10), (0.06, 0, 0.93, 0.44, 0.38, 0.2, 0)):
+        m.caixa('terra', (cx, cy, z), (lx, ly, h), giro=(0, 0, g), facetas=1, torto=0.06)
+    m.caixa('pedra', (0.7, -0.4, 0.33), (0.18, 0.15, 0.14), giro=(0, 0, 25), facetas=1, torto=0.02)
+    return m
+
+
+def caixao():
+    """O caixão de madeira (2 m), de seis lados: o corpo, a tampa, a cruz e as argolas."""
+    m = Modelo('caixao', semente=71)
+    contorno = [(-0.21, -0.88), (0.21, -0.88), (0.33, 0.6), (0.2, 1.08), (-0.2, 1.08), (-0.33, 0.6)]  # visto de cima (x, frente)
+    m.perfil('madeira', contorno, 0.0, 0.5, giro=(90, 0, 0), torto=0.006)
+    m.perfil('madeira', [(x * 1.06, z * 1.02) for x, z in contorno], 0.5, 0.56, giro=(90, 0, 0), torto=0.004)
+    m.caixa('ferro', (0, -0.31, 0.575), (0.05, 0.62, 0.03), chanfro=0)  # a cruz
+    m.caixa('ferro', (0, -0.44, 0.575), (0.36, 0.05, 0.03), chanfro=0)
+    for s in (-1, 1):
+        argola = m.arco(6, -0.12, 0.25, 0.06, 0.06, 0, math.tau)
+        m.tubo('ferro', [Vector((s * 0.33, x, z)) for x, z in argola], [0.012] * len(argola), lados=3, tampa=False)
+    return m
+
+
+def pa():
+    """A pá fincada (1,4 m): a lâmina de ferro, o cabo de madeira e a pega, inclinados 8 graus."""
+    m = Modelo('pa', semente=73)
+    gx = -8
+    m.perfil('ferro', [(-0.14, 0.04), (0.14, 0.04), (0.13, 0.3), (0.03, 0.36), (-0.03, 0.36), (-0.13, 0.3)], -0.012, 0.012,
+             giro=(gx, 0, 0), torto=0.004)
+    m.tubo('madeira', [Vector((0, 0, 0.32)), Vector((0, 0, 1.36))], [0.025, 0.022], lados=5)
+    m.caixa('madeira', (0, 0, 1.38), (0.22, 0.05, 0.06), chanfro=0)
+    for v in m.bm.verts:  # tudo inclinado para trás, como fincada
+        v.co = Vector((v.co.x, v.co.y + v.co.z * math.sin(math.radians(-gx)) * 0.5, v.co.z))
+    return m
+
+
+def picareta():
+    """A picareta encostada (1,4 m): o cabo e a cabeça curva de ferro com as duas pontas."""
+    m = Modelo('picareta', semente=75)
+    topo = Vector((0, -0.2, 1.06))
+    m.tubo('madeira', [Vector((0, 0.02, 0)), topo + Vector((0, 0, 0.06))], [0.03, 0.028], lados=5)
+    cabeca = [topo + Vector((0, 0.32 * math.sin(a), 0.32 * math.cos(a) - 0.25)) for a in (-1.25, -0.6, 0, 0.6, 1.25)]
+    m.tubo('ferro', cabeca, [0.008, 0.035, 0.045, 0.035, 0.008], lados=4)
+    return m
+
+
+def lapide_arredondada():
+    m = Modelo('lapide-arredondada', semente=21)
+    base = m.caixa('pedra', (0, 0, 0.095), (0.82, 0.38, 0.19), facetas=1, torto=0.016)
+    m.lascar(base, (0.41, -0.19, 0.19), 0.06)
+    topo = m.arco(9, 0, 0.98, 0.31, 0.18, 0, math.pi)
+    corpo = m.perfil('pedra', [(-0.31, 0.19), (0.31, 0.19)] + topo, -0.08, 0.08, torto=0.012)
+    m.lascar(corpo, (-0.29, -0.08, 1.05), 0.05)
+    # a moldura em relevo na frente: os dois lados e o arco
+    m.caixa('pedra', (-0.25, -0.095, 0.595), (0.06, 0.03, 0.75), facetas=1, torto=0.006)
+    m.caixa('pedra', (0.25, -0.095, 0.595), (0.06, 0.03, 0.75), facetas=1, torto=0.006)
+    pontos = m.arco(7, 0, 0.97, 0.25, 0.12, 0, math.pi)
+    m.tubo('pedra', [Vector((x, -0.095, z)) for x, z in pontos], [0.028] * len(pontos), lados=4, torto=0.004)
+    m.caixa('pedra-musgo', (-0.18, -0.02, 0.2), (0.36, 0.34, 0.04), giro=(0, 0, -6), facetas=1, torto=0.012)
+    return m
+
+
+def lapide_quebrada():
+    m = Modelo('lapide-quebrada', semente=23)
+    m.caixa('pedra', (0, 0, 0.08), (0.82, 0.38, 0.16), facetas=1, torto=0.016)
+    # o que sobrou de pé: o topo partido em dentes
+    dentes = [(-0.31, 0.16), (0.31, 0.16), (0.31, 0.33), (0.24, 0.39), (0.18, 0.35), (0.09, 0.5), (0.03, 0.46),
+              (-0.05, 0.6), (-0.11, 0.55), (-0.19, 0.72), (-0.26, 0.64), (-0.31, 0.68)]
+    m.perfil('pedra', dentes, -0.08, 0.08, torto=0.01)
+    # os cacos no chão, na frente
+    m.caixa('pedra', (0.3, -0.31, 0.045), (0.28, 0.19, 0.07), giro=(4, 6, 25), facetas=1, torto=0.012)
+    m.caixa('pedra', (-0.18, -0.3, 0.03), (0.14, 0.1, 0.05), giro=(0, -8, -30), torto=0.01, chanfro=0)
+    m.caixa('pedra-musgo', (0.05, 0.02, 0.165), (0.5, 0.3, 0.03), facetas=1, torto=0.01)
+    return m
+
+
+def lapide_bruta():
+    m = Modelo('lapide-bruta', semente=25)
+    m.caixa('pedra-musgo', (0, 0, 0.065), (0.76, 0.38, 0.13), facetas=1, torto=0.022)
+    corpo = m.caixa('pedra', (0, 0, 0.5), (0.6, 0.22, 0.76), giro=(0, -3, 0), facetas=1, torto=0.035)  # a pedra bruta, bem torta
+    m.lascar(corpo, (0.3, -0.11, 0.86), 0.09)
+    m.caixa('pedra', (-0.035, 0, 0.92), (0.47, 0.18, 0.16), giro=(0, 8, 0), facetas=1, torto=0.025)
+    m.caixa('pedra', (0.12, 0, 1.0), (0.19, 0.18, 0.12), giro=(0, -12, 0), facetas=1, torto=0.02)  # a lasca do alto
+    return m
+
+
+def lapide_corvo():
+    m = Modelo('lapide-corvo', semente=27)
+    m.caixa('pedra', (0, 0, 0.095), (0.82, 0.38, 0.19), facetas=1, torto=0.016)
+    corpo = m.caixa('pedra', (0, 0, 0.66), (0.62, 0.18, 0.94), facetas=1, torto=0.016)
+    m.lascar(corpo, (-0.31, -0.09, 0.3), 0.05)
+    m.caixa('pedra', (0, 0, 1.175), (0.44, 0.18, 0.09), facetas=1, torto=0.01)
+    # o corvo de ferro pousado no alto, olhando para a frente (-y)
+    m.caixa('ferro', (0, 0.03, 1.33), (0.18, 0.32, 0.2), giro=(-15, 0, 0), facetas=1, torto=0.012)
+    m.caixa('ferro', (0, -0.12, 1.48), (0.15, 0.15, 0.15), facetas=1, torto=0.01)
+    m.tubo('ferro', [Vector((0, -0.19, 1.47)), Vector((0, -0.33, 1.45))], [0.035, 0.004], lados=4)  # o bico
+    m.caixa('ferro', (0, 0.25, 1.28), (0.15, 0.25, 0.05), giro=(20, 0, 0), torto=0.008, chanfro=0)  # a cauda
+    for s in (-1, 1):  # as asas fechadas
+        m.caixa('ferro', (s * 0.1, 0.05, 1.33), (0.03, 0.28, 0.15), giro=(-15, 0, s * 6), torto=0.006, chanfro=0)
+    return m
+
+
+def lapide_cordeiro():
+    m = Modelo('lapide-cordeiro', semente=29)
+    m.caixa('pedra', (0, 0, 0.08), (0.82, 0.44, 0.16), facetas=1, torto=0.016)
+    m.caixa('pedra', (0, 0, 0.44), (0.62, 0.28, 0.56), facetas=1, torto=0.014)
+    m.caixa('pedra', (0, 0, 0.75), (0.68, 0.34, 0.06), facetas=1, torto=0.008)
+    # o cordeiro de mármore deitado em cima, a cabeça para a frente (-y)
+    m.caixa('marmore', (0, 0.02, 0.875), (0.28, 0.4, 0.19), facetas=1, torto=0.02)
+    m.caixa('marmore', (0, -0.22, 0.95), (0.15, 0.17, 0.15), giro=(10, 0, 0), facetas=1, torto=0.01)
+    for s in (-1, 1):
+        m.caixa('marmore', (s * 0.1, -0.2, 1.03), (0.08, 0.04, 0.04), giro=(0, s * 20, 0), torto=0.004, chanfro=0)  # as orelhas
+    m.caixa('pedra-musgo', (0.2, 0.05, 0.17), (0.3, 0.34, 0.03), facetas=1, torto=0.01)
+    return m
+
+
+def cruz_celtica():
+    m = Modelo('cruz-celtica', semente=31)
+    m.caixa('pedra', (0, 0, 0.095), (0.62, 0.5, 0.19), facetas=1, torto=0.016)
+    m.caixa('pedra', (0, 0, 0.315), (0.38, 0.32, 0.25), facetas=1, torto=0.014)
+    haste = m.caixa('pedra', (0, 0, 1.125), (0.18, 0.16, 1.37), facetas=1, torto=0.012)
+    m.lascar(haste, (0.09, -0.08, 1.8), 0.04)
+    m.caixa('pedra', (0, 0, 1.345), (0.82, 0.16, 0.19), facetas=1, torto=0.012)
+    # o anel em volta do cruzamento
+    anel = m.arco(13, 0, 1.345, 0.27, 0.27, 0, math.tau)
+    m.tubo('pedra', [Vector((x, 0, z)) for x, z in anel], [0.04] * len(anel), lados=4, torto=0.004, tampa=False)
+    m.caixa('pedra-musgo', (0.12, 0.1, 0.2), (0.34, 0.28, 0.04), facetas=1, torto=0.01)
+    return m
+
+
+def cruz_caida():
+    m = Modelo('cruz-caida', semente=33)
+    m.caixa('pedra', (0, 0, 0.095), (0.44, 0.44, 0.19), facetas=1, torto=0.014)
+    toco = m.caixa('pedra', (0, 0, 0.3), (0.18, 0.18, 0.22), facetas=1, torto=0.012)  # o toco que ficou de pé
+    m.lascar(toco, (0.09, -0.09, 0.41), 0.05)
+    # a cruz tombada para a frente (-y), apoiada no chão
+    m.caixa('pedra', (0.12, -0.75, 0.1), (0.18, 1.2, 0.17), giro=(3, 0, 4), facetas=1, torto=0.012)
+    m.caixa('pedra', (0.1, -0.98, 0.1), (0.72, 0.18, 0.17), giro=(3, 0, -4), facetas=1, torto=0.012)
+    m.caixa('pedra', (-0.32, -0.25, 0.03), (0.16, 0.12, 0.06), giro=(0, 0, 30), torto=0.008, chanfro=0)  # os cacos
+    m.caixa('pedra', (0.37, 0.2, 0.025), (0.13, 0.1, 0.05), giro=(0, 0, -20), torto=0.008, chanfro=0)
+    m.caixa('musgo', (0.1, -0.6, 0.19), (0.16, 0.4, 0.02), torto=0.006, chanfro=0)
+    return m
+
+
+def cruz_madeira():
+    m = Modelo('cruz-madeira', semente=35)
+    m.caixa('madeira', (0, 0, 0.47), (0.12, 0.1, 0.94), giro=(0, 4, 0), facetas=1, torto=0.008)
+    m.caixa('madeira', (0.03, 0, 0.69), (0.56, 0.1, 0.12), giro=(0, -6, 0), facetas=1, torto=0.008)
+    m.caixa('ferro', (0.03, -0.06, 0.7), (0.04, 0.03, 0.04), torto=0.003, chanfro=0)  # o prego
+    m.caixa('terra', (0, 0, 0.02), (0.3, 0.28, 0.06), facetas=1, torto=0.02)  # a terra mexida no pé
+    return m
+
+
+# ---- a cerca (a referência: os pilares de blocos de pedra com a moldura gótica e o topo em pirâmide; a grade de lanças
+# com ferrugem sobre a mureta; o portão de duas folhas com o arco, os arabescos, as argolas e a cruz celta)
+PONTA = math.pi / 4  # a fase que alinha uma pirâmide de 4 lados com as caixas
+
+
+def _pilar(m):
+    """O corpo do pilar (até 1,91 m): a base, os blocos, a moldura gótica na frente (-y), o capitel e o topo."""
+    m.caixa('blocos', (0, 0, 0.095), (0.76, 0.76, 0.19), facetas=1, torto=0.01)
+    m.caixa('pedra-musgo', (0.16, -0.12, 0.2), (0.4, 0.46, 0.03), facetas=1, torto=0.01)
+    m.caixa('blocos', (0, 0, 0.94), (0.56, 0.56, 1.5), facetas=1, torto=0.007)
+    # a moldura em arco ogival e o fundo liso dela
+    ogiva = [(-0.15, 0.6), (-0.15, 1.18), (-0.12, 1.32), (-0.06, 1.42), (0, 1.47), (0.06, 1.42), (0.12, 1.32), (0.15, 1.18), (0.15, 0.6)]
+    m.perfil('pedra', list(reversed(ogiva)), -0.29, -0.275, torto=0.003)
+    m.tubo('pedra', [Vector((x, -0.3, z)) for x, z in ogiva], [0.028] * len(ogiva), lados=4, torto=0.003)
+    m.caixa('pedra', (0, -0.3, 0.57), (0.38, 0.08, 0.05), torto=0.004, chanfro=0)  # o peitoril
+    m.caixa('pedra', (0, 0, 1.75), (0.68, 0.68, 0.12), facetas=1, torto=0.008)  # o capitel
+    m.caixa('pedra', (0, 0, 1.86), (0.5, 0.5, 0.1), facetas=1, torto=0.006)  # o topo
+
+
+def pilar():
+    m = Modelo('pilar', semente=41)
+    _pilar(m)
+    m.tubo('pedra', [Vector((0, 0, 1.91)), Vector((0, 0, 2.28))], [0.2, 0.012], lados=4, fase=PONTA, torto=0.004)  # a pirâmide
+    return m
+
+
+def pilar_lampiao():
+    m = Modelo('pilar-lampiao', semente=43)
+    _pilar(m)
+    # o lampião de ferro em cima: o pé, a base, o vidro aceso (luz), as quatro colunas, o telhado e a argola
+    m.tubo('ferro', [Vector((0, 0, 1.91)), Vector((0, 0, 2.09))], [0.035, 0.03], lados=4)
+    m.caixa('ferro', (0, 0, 2.115), (0.28, 0.28, 0.05), torto=0.003, chanfro=0)
+    m.caixa('luz', (0, 0, 2.275), (0.2, 0.2, 0.27), chanfro=0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.caixa('ferro', (sx * 0.115, sy * 0.115, 2.275), (0.035, 0.035, 0.29), chanfro=0)
+    m.tubo('ferro', [Vector((0, 0, 2.41)), Vector((0, 0, 2.57))], [0.2, 0.02], lados=4, fase=PONTA)
+    argola = m.arco(7, 0, 2.62, 0.04, 0.04, 0, math.tau)
+    m.tubo('ferro', [Vector((x, 0, z)) for x, z in argola], [0.012] * len(argola), lados=3, tampa=False)
+    return m
+
+
+def grade():
+    """Um metro de cerca (repetido em volta do cemitério: poucos triângulos): a mureta, as lanças, as travessas e os arcos."""
+    m = Modelo('grade', semente=45)
+    # 13/dez: 450 -> 220 triângulos (são 190 cópias): sem o corte da grade do mundo e sem as faces escondidas (as pontas
+    # que entram nos pilares, o pé no chão, as juntas da lança com a mureta e com a ponta)
+    m.cortar = False
+    m.tirar(m.caixa('blocos', (0, 0, 0.1), (1.0, 0.22, 0.2), torto=0.004, chanfro=0), (1, 0, 0), (-1, 0, 0), (0, 0, -1))
+    m.caixa('pedra-musgo', (0.2, 0, 0.205), (0.45, 0.2, 0.02), torto=0.004, chanfro=0)
+    for z in (0.33, 1.1):
+        m.tirar(m.caixa('ferro', (0, 0, z), (1.0, 0.04, 0.045), chanfro=0), (1, 0, 0), (-1, 0, 0))
+    xs = [-0.415 + i * 0.166 for i in range(6)]
+    for i, x in enumerate(xs):
+        torta = 4 if i == 4 else 0  # uma lança torta
+        m.tirar(m.caixa('ferro', (x, 0, 0.74), (0.035, 0.035, 1.08), giro=(0, torta, 0), chanfro=0), (0, 0, 1), (0, 0, -1))
+        dx = math.sin(math.radians(torta)) * 0.54
+        m.tubo('ferro', [Vector((x + dx, 0, 1.27)), Vector((x + dx * 1.1, 0, 1.39))], [0.045, 0.004], lados=4, fase=PONTA, tampa=False)
+    for a, b in zip(xs, xs[1:]):  # os arcos entre as lanças, embaixo da travessa de cima
+        arco = m.arco(4, (a + b) / 2, 1.0, (b - a) / 2, 0.08, math.pi, 0)
+        m.tubo('ferro', [Vector((x, 0, z)) for x, z in arco], [0.012] * 4, lados=3, tampa=False)
+    return m
+
+
+def portao():
+    """O portão de duas folhas, fechado (2,56 m; o jogo estica na largura entre os pilares)."""
+    m = Modelo('portao', semente=47)
+    for s in (-1, 1):
+        alto = lambda x: 1.5 + 0.3 * math.sin((1.25 - abs(x)) / 1.2 * math.pi / 2)  # o arco sobe para o meio
+        m.caixa('ferro', (s * 1.25, 0, 0.9), (0.06, 0.06, 1.8), chanfro=0)  # o lado
+        m.caixa('ferro', (s * 0.05, 0, 0.92), (0.06, 0.06, 1.84), chanfro=0)  # o meio
+        for z in (0.1, 0.56):
+            m.caixa('ferro', (s * 0.65, 0, z), (1.2, 0.05, 0.06), chanfro=0)
+        arco = [(s * (1.25 - 1.2 * i / 7), 0) for i in range(8)]
+        m.tubo('ferro', [Vector((x, 0, alto(x))) for x, _ in arco], [0.03] * 8, lados=4)
+        for i in range(6):  # as barras com as lanças acima do arco
+            x = s * (0.21 + 0.17 * i)
+            topo = alto(x) + 0.1
+            m.caixa('ferro', (x, 0, (0.1 + topo) / 2), (0.03, 0.03, topo - 0.1), chanfro=0)
+            m.tubo('ferro', [Vector((x, 0, topo)), Vector((x, 0, topo + 0.12))], [0.04, 0.004], lados=4, fase=PONTA)
+        for cx in (0.35, 0.85):  # os arabescos embaixo: duas espirais por folha
+            pts = [(s * cx + math.cos(a) * r, 0.33 + math.sin(a) * r * 0.9)
+                   for a, r in ((k * 0.75, 0.19 - k * 0.014) for k in range(11))]
+            m.tubo('ferro', [Vector((x, 0, z)) for x, z in pts], [0.014] * len(pts), lados=3, tampa=False)
+        argola = m.arco(7, s * 0.14, 0.92, 0.06, 0.06, 0, math.tau)  # a argola
+        m.tubo('ferro', [Vector((x, -0.05, z)) for x, z in argola], [0.012] * len(argola), lados=3, tampa=False)
+    # a cruz celta no alto, no meio
+    m.caixa('ferro', (0, 0, 2.0), (0.045, 0.045, 0.42), chanfro=0)
+    m.caixa('ferro', (0, 0, 2.06), (0.26, 0.045, 0.045), chanfro=0)
+    anel = m.arco(9, 0, 2.06, 0.09, 0.09, 0, math.tau)
+    m.tubo('ferro', [Vector((x, 0, z)) for x, z in anel], [0.016] * len(anel), lados=3, tampa=False)
+    return m
+
+
+# ---- os mausoléus, o anjo e a capela (as referências: os blocos de pedra, o telhado de ardósia, os arcos góticos, as
+# portas de ferro, as velas; a capela em ruína com a rosácea acesa e meio telhado caído; o anjo que chora)
+def _ogiva(cx, z0, meia, alto, ponta, n=4):
+    """Os pontos de um arco ogival (x z), de baixo à esquerda até baixo à direita: a porta, a janela gótica."""
+    esq = [(cx - meia + meia * (1 - math.cos(a)), alto + (ponta - alto) * math.sin(a))
+           for a in (i / n * math.pi / 2 for i in range(n + 1))]
+    dir_ = [(2 * cx - x, z) for x, z in reversed(esq[:-1])]
+    return [(cx - meia, z0)] + esq + dir_ + [(cx + meia, z0)]
+
+
+def _moldura(m, fam, pts, y, r):
+    m.tubo(fam, [Vector((x, y, z)) for x, z in pts], [r] * len(pts), lados=4, tampa=False)
+
+
+def _telhado(m, meia, alto, cume, y0, y1, fam='telhas', so=None):
+    """O telhado de duas águas (a cumeeira ao longo de y): as duas placas inclinadas; so = -1 ou 1 faz só um lado."""
+    ang = math.degrees(math.atan2(cume - alto, meia))
+    comp = math.hypot(meia, cume - alto) + 0.3
+    for s in (-1, 1):
+        if so is not None and s != so[0]:
+            continue
+        a, b = (so[1], so[2]) if so is not None else (y0, y1)
+        c = math.cos(math.radians(ang))
+        m.caixa(fam, (s * (comp / 2 - 0.05) * c, (a + b) / 2, cume - (comp / 2 - 0.05) * math.sin(math.radians(ang)) + 0.06),
+                (comp, b - a, 0.12), giro=(0, s * ang, 0), chanfro=0, torto=0.01)
+
+
+def _velas(m, cx, cy, z, n, sorte_alt):
+    """Um bloco de pedra com velas de cera escorrida; a chama é "luz"."""
+    m.caixa('pedra', (cx, cy, z / 2), (0.55, 0.5, z), facetas=1, torto=0.01)
+    for i in range(n):
+        x, y = cx + (i - (n - 1) / 2) * 0.15, cy + (0.06 if i % 2 else -0.06)
+        h = sorte_alt[i % len(sorte_alt)]
+        m.tubo('cera', [Vector((x, y, z)), Vector((x, y, z + h))], [0.045, 0.04], lados=6)
+        m.tubo('luz', [Vector((x, y, z + h + 0.01)), Vector((x, y, z + h + 0.09))], [0.022, 0.002], lados=4)
+
+
+def _vela(m, x, y, z, h):
+    m.tubo('cera', [Vector((x, y, z)), Vector((x, y, z + h))], [0.045, 0.04], lados=6)
+    m.tubo('luz', [Vector((x, y, z + h + 0.01)), Vector((x, y, z + h + 0.09))], [0.022, 0.002], lados=4)
+
+
+def _folha(m, hx, sinal, giro):
+    """Uma folha da porta de ferro, aberta para dentro: a moldura, as barras, os arabescos embaixo e a argola. hx é a
+    dobradiça (x), sinal = 1 se a folha fecha para +x; giro (graus) é o quanto ela abriu."""
+    a = math.radians(giro)
+    dx, dy = math.cos(a) * sinal, math.sin(a)  # para onde a folha vai, saindo da dobradiça
+
+    def em(u, z, f=0.0):  # u: m da dobradiça ao longo da folha; f: para fora do plano dela
+        return Vector((hx + dx * u - dy * f * sinal, -1.72 + dy * u + dx * f * sinal * 0, z))
+
+    g = giro * sinal
+    for u, larg in ((0.02, 0.05), (0.66, 0.05)):  # os montantes
+        c = em(u, 1.25)
+        m.caixa('ferro', (c.x, c.y, 1.25), (larg, 0.05, 1.9), giro=(0, 0, g), chanfro=0)
+    for z in (0.33, 1.0, 2.15):  # as travessas
+        c = em(0.34, z)
+        m.caixa('ferro', (c.x, c.y, z), (0.68, 0.045, 0.06), giro=(0, 0, g), chanfro=0)
+    for u in (0.18, 0.34, 0.5):  # as barras
+        c = em(u, 1.58)
+        m.caixa('ferro', (c.x, c.y, 1.58), (0.03, 0.03, 1.14), giro=(0, 0, g), chanfro=0)
+    for cu in (0.2, 0.48):  # os arabescos embaixo, entre as travessas
+        pts = [(cu + math.cos(t) * r, 0.66 + math.sin(t) * r) for t, r in ((k * 0.8, 0.14 - k * 0.012) for k in range(10))]
+        m.tubo('ferro', [em(u, z) for u, z in pts], [0.012] * len(pts), lados=3, tampa=False)
+    argola = [(0.58 + math.cos(t) * 0.06, 1.2 + math.sin(t) * 0.06) for t in (k / 6 * math.tau for k in range(7))]
+    m.tubo('ferro', [em(u, z) - Vector((0, 0.04, 0)) for u, z in argola], [0.013] * 7, lados=3, tampa=False)
+
+
+def mausoleu():
+    """O mausoléu grande (12/dez, refeito pelas referências e no meio da praça): oco, com a porta de ferro aberta para
+    entrar. Os blocos, os pilares de canto com o escudo e os pináculos, as pilastras e o arco duplo da porta, o corvo de
+    asas abertas no frontão, o telhado de ardósia, as janelas góticas dos lados, os degraus com os blocos das velas; por
+    dentro, o piso de pedra, o forro e o sarcófago com uma vela acesa. A frente é -y (no jogo, +z)."""
+    m = Modelo('mausoleu', semente=51)
+    m.caixa('blocos', (0, 0.4, 0.15), (5.0, 5.4, 0.3), chanfro=0, torto=0.008)  # a base (o piso de dentro em cima)
+    m.caixa('pedra', (0, 0.4, 0.31), (3.7, 4.1, 0.02), chanfro=0)  # o piso de pedra de dentro
+    for i, (y, larg) in enumerate(((-3.0, 1.4), (-2.775, 0.95), (-2.55, 0.5))):  # os degraus
+        m.caixa('pedra', (0, y, 0.05 + i * 0.1), (3.0 - i * 0.1, larg, 0.1), torto=0.004, chanfro=0)
+    for s in (-1, 1):  # os blocos dos lados dos degraus, com as velas
+        m.caixa('blocos', (s * 1.85, -3.0, 0.225), (0.6, 1.4, 0.45), facetas=1, torto=0.008)
+        m.caixa('pedra-musgo', (s * 1.85, -3.0, 0.46), (0.64, 1.44, 0.03), chanfro=0, torto=0.006)
+        for j, (dx, dy, h) in enumerate(((-0.12, -0.25, 0.32), (0.1, -0.15, 0.22), (-0.05, 0.05, 0.15), (0.12, 0.2, 0.26))):
+            _vela(m, s * 1.85 + dx * s, -3.0 + dy, 0.475, h)
+    # as paredes (ocas): o fundo, os lados e a frente com o vão da porta ogival
+    m.caixa('blocos', (0, 2.625, 1.8), (4.4, 0.35, 3.0), chanfro=0)
+    for s in (-1, 1):
+        m.caixa('blocos', (s * 2.025, 0.4, 1.8), (0.35, 4.8, 3.0), chanfro=0)
+        m.caixa('blocos', (s * 1.45, -1.825, 1.8), (1.5, 0.35, 3.0), chanfro=0)
+    m.caixa('blocos', (0, -1.825, 3.05), (1.4, 0.35, 0.5), chanfro=0)
+    porta = _ogiva(0, 0.3, 0.7, 2.2, 2.8)
+    meia = [(x, z) for x, z in porta[1:-1] if x < -0.001]
+    m.perfil('blocos', [(-0.7, 2.8)] + meia, -2.0, -1.65)  # os cantos entre o arco e a verga
+    m.perfil('blocos', [(0.7, 2.8)] + [(-x, z) for x, z in reversed(meia)], -2.0, -1.65)
+    _moldura(m, 'pedra', porta, -2.04, 0.1)  # o arco duplo
+    _moldura(m, 'pedra', _ogiva(0, 0.3, 0.88, 2.25, 3.05), -2.06, 0.08)
+    for s in (-1, 1):  # as pilastras da porta: a base, o fuste, o capitel
+        m.caixa('pedra', (s * 1.1, -2.1, 0.45), (0.5, 0.32, 0.3), chanfro=0, torto=0.005)
+        m.caixa('pedra', (s * 1.1, -2.08, 1.75), (0.38, 0.26, 2.4), facetas=1, torto=0.004)
+        m.caixa('pedra', (s * 1.1, -2.1, 3.0), (0.52, 0.34, 0.16), chanfro=0, torto=0.004)
+    # o tímpano de grade em cima das folhas (no arco) e as folhas abertas para dentro
+    m.caixa('ferro', (0, -1.75, 2.2), (1.4, 0.04, 0.05), chanfro=0)
+    for k in range(5):
+        a = math.radians(20 + k * 35)
+        m.caixa('ferro', (math.cos(a) * 0.3, -1.75, 2.2 + math.sin(a) * 0.3), (0.025, 0.025, 0.6),
+                giro=(0, 90 - math.degrees(a), 0), chanfro=0)
+    _folha(m, -0.68, 1, 72)
+    _folha(m, 0.68, -1, 78)
+    # os pilares de canto: a base, o fuste de blocos, a faixa, o escudo, o capitel e o pináculo
+    for s in (-1, 1):
+        for y, frente in ((-2.15, True), (2.95, False)):
+            m.caixa('pedra-musgo', (s * 2.35, y, 0.5), (0.86, 0.86, 0.4), facetas=1, torto=0.01)
+            m.caixa('blocos', (s * 2.35, y, 2.25), (0.66, 0.66, 3.1), facetas=1, torto=0.006)
+            m.caixa('pedra', (s * 2.35, y, 3.05), (0.76, 0.76, 0.12), chanfro=0, torto=0.004)
+            m.caixa('pedra', (s * 2.35, y, 3.87), (0.8, 0.8, 0.16), facetas=1, torto=0.005)
+            m.tubo('pedra', [Vector((s * 2.35, y, 3.95)), Vector((s * 2.35, y, 4.75))], [0.26, 0.01], lados=4, fase=PONTA, torto=0.004)
+            if frente:
+                escudo = [(-0.16, 0.18), (0.16, 0.18), (0.16, -0.02), (0.08, -0.16), (0, -0.2), (-0.08, -0.16), (-0.16, -0.02)]
+                m.perfil('pedra', [(s * 2.35 + x, 3.45 + z) for x, z in escudo], y - 0.36, y - 0.32, torto=0.003)
+    # a cornija, o frontão com a moldura, o corvo de asas abertas; o fundo da empena; o forro de dentro
+    m.caixa('pedra', (0, 0.4, 3.38), (4.9, 5.5, 0.16), facetas=1, torto=0.005)
+    m.perfil('blocos', [(-2.1, 3.46), (2.1, 3.46), (0, 4.36)], -2.2, -2.0)
+    m.perfil('blocos', [(-2.1, 3.46), (2.1, 3.46), (0, 4.36)], 2.8, 3.0)
+    _moldura(m, 'pedra', [(-2.25, 3.44), (0, 4.44), (2.25, 3.44)], -2.24, 0.08)
+    m.caixa('blocos', (0, 0.4, 3.25), (3.7, 4.45, 0.1), chanfro=0)
+    m.tubo('pedra', [Vector((0, -2.22, 4.42)), Vector((0, -2.22, 4.8))], [0.09, 0.005], lados=4, fase=PONTA)
+    m.tubo('pedra', [Vector((0, -2.32, 3.66)), Vector((0, -2.34, 3.82)), Vector((0, -2.37, 3.94))], [0.1, 0.11, 0.07], lados=6, torto=0.006)
+    m.esfera('pedra', (0.03, -2.4, 4.0), 0.07, torto=0.005)
+    m.tubo('pedra', [Vector((0.06, -2.44, 3.99)), Vector((0.13, -2.47, 3.96))], [0.025, 0.003], lados=4)  # o bico
+    asa = [(0.07, 3.82), (0.22, 3.96), (0.42, 4.07), (0.62, 4.1), (0.78, 4.02), (0.66, 3.97), (0.74, 3.9), (0.58, 3.88),
+           (0.64, 3.8), (0.46, 3.8), (0.48, 3.73), (0.28, 3.74), (0.1, 3.7)]
+    for s in (-1, 1):
+        pts = asa if s > 0 else [(-x, z) for x, z in reversed(asa)]
+        m.perfil('pedra', pts, -2.31, -2.26, torto=0.004)
+    m.perfil('pedra', [(-0.1, 3.62), (0.1, 3.62), (0.06, 3.52), (-0.06, 3.52)], -2.3, -2.26)  # a cauda
+    _telhado(m, 2.35, 3.46, 4.38, -2.35, 3.15)
+    m.caixa('pedra', (0, 0.4, 4.4), (0.16, 5.5, 0.1), chanfro=0)
+    # as janelas góticas dos lados: o fundo escuro, a moldura e o peitoril; os mainéis
+    for s in (-1, 1):
+        for y in (-0.3, 1.3):
+            jan = _ogiva(y, 1.1, 0.32, 2.2, 2.7)
+            m.perfil('ferro', jan, -0.01, 0.01, centro=(s * 2.21, 0, 0), giro=(0, 0, 90))
+            m.tubo('pedra', [Vector((s * 2.23, x, z)) for x, z in jan], [0.07] * len(jan), lados=4, tampa=False)
+            m.caixa('pedra', (s * 2.25, y, 1.05), (0.14, 0.86, 0.1), chanfro=0)
+            m.caixa('pedra', (s * 2.23, y, 1.85), (0.05, 0.05, 1.5), chanfro=0)
+    # dentro: o sarcófago com a tampa e a cruz, uma vela acesa em cima; o banco de pedra do fundo com mais velas
+    m.caixa('pedra', (0, 1.4, 0.62), (0.95, 2.0, 0.6), facetas=1, torto=0.006)
+    m.caixa('pedra', (0, 1.4, 0.98), (1.08, 2.14, 0.12), facetas=1, torto=0.005)
+    m.caixa('pedra', (0, 1.0, 1.05), (0.06, 0.9, 0.03), chanfro=0)
+    m.caixa('pedra', (0, 0.8, 1.05), (0.4, 0.06, 0.03), chanfro=0)
+    _vela(m, 0.35, 0.55, 1.04, 0.22)
+    m.caixa('pedra', (0, 2.3, 0.6), (2.6, 0.3, 0.6), chanfro=0, torto=0.005)
+    for x, h in ((-1.0, 0.3), (-0.85, 0.18), (0.9, 0.25), (1.05, 0.14)):
+        _vela(m, x, 2.3, 0.9, h)
+    return m
+
+
+def mausoleu_pequeno():
+    """O mausoléu pequeno (2,6 x 2,8 m): os blocos, as pilastras, a porta de grade, o frontão com a cruz e o telhado."""
+    m = Modelo('mausoleu-pequeno', semente=53)
+    m.caixa('blocos', (0, 0, 0.1), (2.6, 2.76, 0.2), facetas=1, torto=0.01)
+    m.caixa('pedra-musgo', (0, -1.5, 0.04), (1.4, 0.3, 0.08), torto=0.006, chanfro=0)  # a soleira
+    m.caixa('blocos', (0, 0.05, 1.1), (2.3, 2.4, 1.8), chanfro=0)
+    for sx in (-1, 1):
+        m.caixa('pedra', (sx * 1.06, -1.2, 1.1), (0.3, 0.2, 1.8), facetas=1, torto=0.005)
+    m.caixa('pedra', (0, 0.05, 2.06), (2.62, 2.74, 0.12), facetas=1, torto=0.005)
+    m.perfil('blocos', [(-1.2, 2.12), (1.2, 2.12), (0, 2.72)], -1.22, -1.1)
+    _moldura(m, 'pedra', [(-1.3, 2.12), (0, 2.78), (1.3, 2.12)], -1.25, 0.05)
+    _telhado(m, 1.3, 2.12, 2.76, -1.3, 1.4)
+    m.tubo('pedra', [Vector((0, -1.25, 2.76)), Vector((0, -1.25, 2.88))], [0.07, 0.005], lados=4, fase=PONTA)
+    m.caixa('pedra', (0, -1.24, 2.38), (0.05, 0.04, 0.24), chanfro=0)  # a cruz em relevo
+    m.caixa('pedra', (0, -1.24, 2.42), (0.16, 0.04, 0.05), chanfro=0)
+    # a porta de grade: o fundo escuro, as barras, as travessas, a argola
+    m.caixa('ferro', (0, -1.16, 0.95), (1.1, 0.02, 1.5), chanfro=0)
+    m.caixa('pedra', (0, -1.2, 1.74), (1.3, 0.12, 0.1), chanfro=0)
+    for i in range(6):
+        m.caixa('ferro', (-0.45 + i * 0.18, -1.21, 0.95), (0.035, 0.035, 1.5), chanfro=0)
+    for z in (0.35, 1.55):
+        m.caixa('ferro', (0, -1.22, z), (1.1, 0.03, 0.05), chanfro=0)
+    argola = m.arco(7, 0.3, 0.95, 0.06, 0.06, 0, math.tau)
+    m.tubo('ferro', [Vector((x, -1.25, z)) for x, z in argola], [0.012] * len(argola), lados=3, tampa=False)
+    return m
+
+
+def anjo():
+    """O anjo que chora (3,8 m): o pedestal, a túnica em pregas, as mãos no rosto, a cabeça baixa e as asas de penas."""
+    m = Modelo('anjo', semente=55)
+    m.caixa('pedra-musgo', (0, 0, 0.12), (1.3, 1.3, 0.24), facetas=1, torto=0.01)
+    m.caixa('blocos', (0, 0, 0.6), (1.0, 1.0, 0.72), facetas=1, torto=0.008)
+    m.caixa('pedra', (0, 0, 1.02), (1.14, 1.14, 0.12), facetas=1, torto=0.006)
+    # a túnica: um tubo de 7 lados que estreita até a cintura, torto para as pregas
+    m.tubo('pedra', [Vector((0, 0.02, 1.08)), Vector((0, 0, 1.6)), Vector((0, -0.02, 2.25)), Vector((0, 0, 2.6)),
+                     Vector((0, 0.02, 2.95)), Vector((0, -0.03, 3.08))], [0.4, 0.33, 0.24, 0.2, 0.23, 0.08], lados=7, torto=0.03)
+    m.esfera('pedra', (0, -0.08, 3.26), 0.14, torto=0.012)
+    m.esfera('pedra', (0, 0.0, 3.3), 0.15, torto=0.02)  # o cabelo preso atrás
+    for s in (-1, 1):
+        # o braço: o ombro, o cotovelo para a frente, a mão cobrindo o rosto
+        m.tubo('pedra', [Vector((s * 0.22, 0, 2.92)), Vector((s * 0.2, -0.22, 2.68)), Vector((s * 0.06, -0.22, 3.2))],
+               [0.07, 0.06, 0.05], lados=5, torto=0.008)
+        m.caixa('pedra', (s * 0.05, -0.23, 3.23), (0.09, 0.05, 0.14), giro=(0, s * 10, 0), chanfro=0, torto=0.005)
+        # a asa: um perfil de penas em dente, atrás (+y) e aberta para trás
+        asa = [(0.12, 2.7), (0.28, 3.25), (0.42, 3.62), (0.52, 3.81), (0.62, 3.5), (0.66, 3.0), (0.6, 2.5), (0.56, 2.05),
+               (0.48, 1.7), (0.42, 1.95), (0.36, 1.62), (0.3, 1.95), (0.24, 1.75), (0.2, 2.2)]
+        pts = asa if s > 0 else [(-x, z) for x, z in reversed(asa)]
+        m.perfil('pedra', pts, 0.12, 0.2, giro=(0, 0, -s * 18), torto=0.008)
+    return m
+
+
+def capela():
+    """A capela em ruína (9,4 x 14,7 m): as paredes de blocos, a fachada com a porta ogival e a rosácea acesa, as torres
+    com as agulhas, os vitrais acesos dos lados, o telhado com um lado caído (as vigas à mostra), o entulho e as velas."""
+    m = Modelo('capela', semente=57)
+    m.caixa('blocos', (0, -0.05, 0.15), (9.0, 13.5, 0.3), chanfro=0, torto=0.01)
+    m.caixa('pedra', (0, -7.3, 0.075), (3.4, 1.4, 0.15), torto=0.006, chanfro=0)  # os degraus
+    m.caixa('pedra', (0, -7.0, 0.225), (3.0, 0.8, 0.15), torto=0.006, chanfro=0)
+    for sx in (-1, 1):
+        m.caixa('blocos', (sx * 4.1, 0, 2.9), (0.6, 12.4, 5.2), chanfro=0)  # as paredes dos lados
+        m.caixa('pedra', (sx * 4.15, 0, 5.55), (0.8, 12.6, 0.2), facetas=1, torto=0.01)
+        m.caixa('blocos', (sx * 2.75, -6.15, 2.9), (3.3, 0.7, 5.2), chanfro=0)  # a fachada, dos lados da porta
+        for y in (-3.7, 0.2, 3.9):  # os vitrais acesos (atravessam a parede) e a moldura de fora
+            jan = _ogiva(y, 1.95, 0.56, 4.0, 4.56)
+            m.perfil('luz', jan, -sx * 3.78, -sx * 4.44, giro=(0, 0, 90))
+            m.tubo('pedra', [Vector((sx * 4.44, x, z)) for x, z in jan], [0.09] * len(jan), lados=4, tampa=False)
+            m.caixa('pedra', (sx * 4.45, y, 1.88), (0.2, 1.3, 0.14), chanfro=0)
+        # as torres da frente com as agulhas; os pináculos do fundo
+        m.caixa('blocos', (sx * 4.3, -6.2, 3.75), (1.2, 1.2, 7.5), facetas=1, torto=0.008)
+        m.caixa('pedra', (sx * 4.3, -6.2, 7.6), (1.4, 1.4, 0.25), facetas=1, torto=0.006)
+        m.tubo('pedra', [Vector((sx * 4.3, -6.2, 7.72)), Vector((sx * 4.3, -6.2, 11.2))], [0.68, 0.02], lados=4, fase=PONTA, torto=0.01)
+        m.caixa('blocos', (sx * 4.3, 6.3, 3.1), (0.9, 0.9, 6.2), facetas=1, torto=0.008)
+        m.tubo('pedra', [Vector((sx * 4.3, 6.3, 6.2)), Vector((sx * 4.3, 6.3, 7.9))], [0.48, 0.02], lados=4, fase=PONTA)
+        # o vão em cima da porta (os cantos entre o arco e o retângulo)
+        meia = [(x, z) for x, z in _ogiva(0, 3.0, 1.1, 3.0, 4.2)[1:-1] if s_ok(x, sx)]
+        m.perfil('blocos', [(sx * 1.1, 4.3)] + (meia if sx < 0 else list(reversed(meia))), -6.5, -5.8)
+        _velas(m, sx * 2.1, -7.35, 0.35, 3, (0.3, 0.2, 0.14))
+    m.caixa('blocos', (0, 6.2, 2.9), (7.6, 0.6, 5.2), chanfro=0)  # o fundo
+    m.caixa('blocos', (0, -6.15, 4.9), (2.2, 0.7, 1.2), chanfro=0)  # em cima da porta
+    porta = _ogiva(0, 0.3, 1.1, 3.0, 4.2)
+    _moldura(m, 'pedra', porta, -6.55, 0.13)
+    # o frontão com a rosácea acesa, a moldura e as divisões; a cruz no alto
+    m.perfil('blocos', [(-4.0, 5.5), (4.0, 5.5), (0, 8.9)], -6.5, -5.85)
+    m.perfil('blocos', [(-4.0, 5.5), (4.0, 5.5), (0, 8.9)], 5.9, 6.5)  # a empena do fundo
+    _moldura(m, 'pedra', [(-4.1, 5.5), (0, 9.0), (4.1, 5.5)], -6.52, 0.12)
+    roda = m.arco(13, 0, 7.0, 0.85, 0.85, 0, math.tau)[:-1]
+    m.perfil('luz', roda, -6.53, -6.5)  # na frente do frontão
+    m.tubo('pedra', [Vector((x, -6.58, z)) for x, z in roda + roda[:1]], [0.11] * 13, lados=4, tampa=False)
+    for a in range(4):
+        m.caixa('pedra', (0, -6.56, 7.0), (1.7, 0.06, 0.07), giro=(0, a * 45, 0), chanfro=0)
+    m.caixa('pedra', (0, -6.2, 9.6), (0.2, 0.2, 1.4), chanfro=0)
+    m.caixa('pedra', (0, -6.2, 9.9), (0.8, 0.2, 0.2), chanfro=0)
+    # o telhado: o lado direito inteiro; o esquerdo só no fundo, e as vigas de madeira à mostra no buraco
+    _telhado(m, 4.4, 5.5, 8.9, -6.0, 6.4, so=(1, -6.0, 6.4))
+    _telhado(m, 4.4, 5.5, 8.9, -6.0, 6.4, so=(-1, 1.6, 6.4))
+    m.caixa('madeira', (0, 0.2, 8.85), (0.22, 12.4, 0.22), chanfro=0)  # a cumeeira
+    for y in (-4.5, -2.4, -0.3):
+        m.tubo('madeira', [Vector((-4.0, y, 5.6)), Vector((-1.9, y + 0.2, 7.3)), Vector((0, y, 8.8))], [0.1, 0.1, 0.1], lados=4, torto=0.02)
+    m.tubo('madeira', [Vector((-3.6, -1.4, 0.35)), Vector((-2.4, -1.1, 2.6))], [0.1, 0.1], lados=4)  # uma viga caída
+    for i, (x, y) in enumerate(((-3.0, -2.2), (-2.4, -1.4), (-3.2, -0.6), (2.6, 5.2), (-1.4, -7.8))):  # o entulho
+        m.caixa('pedra', (x, y, 0.42), (0.5 - i * 0.04, 0.4, 0.25), giro=(4, -6, 25 * i), facetas=1, torto=0.04)
+    return m
+
+
+# ---- a igreja do meio do cemitério (12/dez, as referências da igreja): o túmulo do Mestre. A nave oca de 9 x 18,8 m, a
+# torre do sino saindo da fachada, os contrafortes com os pináculos, as janelas abertas na parede (os vitrais são modelos
+# à parte, para quebrar na cena dos corvos: vitral e vitral-quebrado), as colunas e os arcos de dentro, o altar em
+# degraus no fundo. A frente é -y (no jogo, +z).
+
+# as janelas dos lados: o meio (y), a meia largura, o peitoril, onde o arco começa e a ponta (z, em m)
+JANELA = (0.65, 1.8, 5.4, 6.3)
+JANELAS_LADO = (-5.8, -1.25, 3.25, 7.8)
+CONTRAFORTES = (-3.5, 1.0, 5.5)
+# as do fundo (x): a do meio, alta, e as duas menores
+JANELAS_FUNDO = ((0.0, 0.6, 2.0, 5.6, 6.4), (-1.6, 0.45, 2.2, 4.8, 5.5), (1.6, 0.45, 2.2, 4.8, 5.5))
+
+
+def _lanceta(cx, z0, meia, alto, ponta, n=5):
+    """O arco gótico de verdade (os pontos x z, como _ogiva): dois arcos de círculo, cada um com o centro do lado de lá,
+    que se encontram em ponta no alto. A ponta precisa subir pelo menos a meia largura acima de onde o arco começa."""
+    h = ponta - alto
+    R = max((meia * meia + h * h) / (2 * meia), meia)
+    c = cx - meia + R
+    fim = math.acos(max(-1.0, min(1.0, (cx - c) / R)))
+    esq = [(c + R * math.cos(t), alto + R * math.sin(t)) for t in (math.pi + (fim - math.pi) * i / n for i in range(n + 1))]
+    esq[-1] = (cx, ponta)
+    dir_ = [(2 * cx - x, z) for x, z in reversed(esq[:-1])]
+    return [(cx - meia, z0)] + esq + dir_ + [(cx + meia, z0)]
+
+
+def _parede(m, ao_longo_y, f0, f1, u0, u1, z0, z1, vaos, fam='blocos', fora=None):
+    """Uma parede reta com vãos de arco ogival (as janelas, as arcadas): os pedaços de caixa entre eles, embaixo e em
+    cima, e os cantos do arco. u corre ao longo da parede, f0..f1 é a espessura; vaos = (meio, meia, peitoril, alto,
+    ponta). fora = a coordenada da face de fora: a moldura de pedra em volta de cada vão e o peitoril."""
+    def bloco(ua, ub, za, zb):
+        if ub - ua < 1e-3 or zb - za < 1e-3:
+            return
+        c, t = ((ua + ub) / 2, (za + zb) / 2), (ub - ua, zb - za)
+        if ao_longo_y:
+            m.caixa(fam, ((f0 + f1) / 2, c[0], c[1]), (abs(f1 - f0), t[0], t[1]), chanfro=0)
+        else:
+            m.caixa(fam, (c[0], (f0 + f1) / 2, c[1]), (t[0], abs(f1 - f0), t[1]), chanfro=0)
+
+    def em(u, z, f):
+        return Vector((f, u, z)) if ao_longo_y else Vector((u, f, z))
+
+    u = u0
+    for cu, meia, pe, alto, ponta in sorted(vaos):
+        bloco(u, cu - meia, z0, z1)
+        bloco(cu - meia, cu + meia, z0, pe)
+        bloco(cu - meia, cu + meia, ponta, z1)
+        arco = _lanceta(cu, pe, meia, alto, ponta)[1:-1]
+        esq = [(cu - meia, ponta)] + [(x, z) for x, z in arco if x <= cu + 1e-4]
+        dir_ = [(cu + meia, ponta)] + list(reversed([(x, z) for x, z in arco if x >= cu - 1e-4]))
+        for pts in (esq, dir_):
+            if ao_longo_y:
+                m.perfil(fam, pts, -f0, -f1, giro=(0, 0, 90))
+            else:
+                m.perfil(fam, pts, f0, f1)
+        if fora is not None:
+            borda = _lanceta(cu, pe, meia + 0.06, alto, ponta + 0.06)
+            m.tubo('pedra', [em(x, z, fora) for x, z in borda], [0.09] * len(borda), lados=4, tampa=False)
+            if pe > z0 + 0.01:
+                if ao_longo_y:
+                    m.caixa('pedra', (fora, cu, pe - 0.06), (0.24, 2 * meia + 0.3, 0.14), chanfro=0)
+                else:
+                    m.caixa('pedra', (cu, fora, pe - 0.06), (2 * meia + 0.3, 0.24, 0.14), chanfro=0)
+        u = cu + meia
+    bloco(u, u1, z0, z1)
+
+
+def _flor(r, a, lobos, n):
+    """Os pontos (x z) de uma flor fechada de lobos (o quadrifólio, as pétalas da rosácea), com o primeiro repetido."""
+    return [((r + a * math.cos(lobos * t)) * math.cos(t), (r + a * math.cos(lobos * t)) * math.sin(t)) for t in (k / n * math.tau for k in range(n + 1))]
+
+
+def _pinaculo(m, x, y, z, lado, alto):
+    """O pináculo: o bloco, a faixa e a agulha de 4 lados com a bolinha na ponta."""
+    m.caixa('pedra', (x, y, z + lado * 0.5), (lado, lado, lado), facetas=1, torto=0.004)
+    m.caixa('pedra', (x, y, z + lado + 0.05), (lado + 0.12, lado + 0.12, 0.1), chanfro=0)
+    m.tubo('pedra', [Vector((x, y, z + lado + 0.1)), Vector((x, y, z + lado + 0.1 + alto))], [lado * 0.62, 0.01], lados=4, fase=PONTA, torto=0.004)
+    m.esfera('pedra', (x, y, z + lado + 0.12 + alto), lado * 0.14)
+
+
+def _gargula(m, x, y, z, s):
+    """A gárgula agachada na quina, olhando para fora (s: o lado), as asas fechadas para trás."""
+    m.caixa('pedra', (x, y + 0.1, z - 0.1), (0.5, 0.7, 0.2), facetas=1, torto=0.01)  # a mísula
+    m.tubo('pedra', [Vector((x, y + 0.3, z)), Vector((x + s * 0.05, y - 0.05, z + 0.35)), Vector((x + s * 0.08, y - 0.3, z + 0.5))],
+           [0.2, 0.22, 0.12], lados=6, torto=0.01)
+    m.esfera('pedra', (x + s * 0.1, y - 0.42, z + 0.52), 0.15, torto=0.01)
+    m.tubo('pedra', [Vector((x + s * 0.1, y - 0.5, z + 0.48)), Vector((x + s * 0.12, y - 0.66, z + 0.42))], [0.08, 0.03], lados=4)
+    for k in (-1, 1):
+        m.perfil('pedra', [(0, 0), (0.35, 0.45), (0.2, -0.05)], -0.03, 0.03, centro=(x + k * 0.2, y + 0.1, z + 0.25),
+                 giro=(0, 0, 90 + k * 25))
+        m.tubo('pedra', [Vector((x + k * 0.1, y - 0.25, z)), Vector((x + k * 0.12, y - 0.5, z - 0.05))], [0.05, 0.04], lados=4)  # as patas
+
+
+def igreja():
+    m = Modelo('igreja', semente=61)
+    # o embasamento e o piso de dentro (o chão de dentro fica a 0,4 m)
+    m.caixa('blocos', (0, 1.0, 0.2), (10.0, 19.2, 0.4), chanfro=0, torto=0.006)
+    m.caixa('pedra', (0, 1.0, 0.41), (8.4, 17.6, 0.02), chanfro=0)
+    for k in range(4):  # os degraus da porta
+        m.caixa('pedra', (0, -9.0 - (1.6 - 0.4 * k) / 2, 0.05 + 0.1 * k), (4.6 - 0.3 * k, 1.6 - 0.4 * k, 0.1), torto=0.004, chanfro=0)
+    for s in (-1, 1):  # os blocos das velas dos lados da escada
+        _velas(m, s * 2.75, -9.9, 0.5, 4, (0.32, 0.2, 0.26, 0.14))
+    # as paredes dos lados, com as 4 janelas cada
+    for s in (-1, 1):
+        _parede(m, True, s * 4.2, s * 4.8, -8.4, 10.4, 0, 7.0,
+                [(y, *JANELA) for y in JANELAS_LADO], fora=s * 4.83)
+        # os contrafortes: o pé largo, o degrau inclinado, o corpo e o pináculo acima do beiral
+        for y in CONTRAFORTES:
+            m.caixa('pedra-musgo', (s * 5.45, y, 0.35), (1.5, 1.0, 0.7), facetas=1, torto=0.008)
+            m.caixa('blocos', (s * 5.4, y, 1.9), (1.2, 0.8, 3.0), chanfro=0)
+            m.perfil('pedra', [(4.8, 3.4), (6.0, 3.4), (5.55, 3.85), (4.8, 3.85)] if s > 0 else
+                     [(-4.8, 3.4), (-4.8, 3.85), (-5.55, 3.85), (-6.0, 3.4)], y - 0.42, y + 0.42, torto=0.004)
+            m.caixa('blocos', (s * 5.15, y, 5.4), (0.7, 0.7, 3.2), chanfro=0)
+            _pinaculo(m, s * 5.15, y, 7.0, 0.55, 1.4)
+        # a cornija do beiral
+        m.caixa('pedra', (s * 4.9, 1.0, 7.05), (0.5, 19.0, 0.2), facetas=1, torto=0.005)
+    # o fundo: as três janelas e a empena com a cruz
+    _parede(m, False, 9.8, 10.4, -4.2, 4.2, 0, 7.0, list(JANELAS_FUNDO), fora=10.43)
+    m.perfil('blocos', [(-4.8, 7.0), (4.8, 7.0), (0, 10.6)], 9.8, 10.4)
+    _moldura(m, 'pedra', [(-4.95, 7.0), (0, 10.75), (4.95, 7.0)], 10.45, 0.12)
+    m.caixa('pedra', (0, 10.1, 11.3), (0.22, 0.22, 1.3), chanfro=0)
+    m.caixa('pedra', (0, 10.1, 11.55), (0.8, 0.22, 0.2), chanfro=0)
+    for s in (-1, 1):  # as quinas do fundo
+        m.caixa('pedra-musgo', (s * 4.85, 10.2, 0.4), (1.25, 1.25, 0.8), facetas=1, torto=0.01)
+        m.caixa('blocos', (s * 4.85, 10.2, 3.7), (1.0, 1.0, 7.4), facetas=1, torto=0.006)
+        _pinaculo(m, s * 4.85, 10.2, 7.4, 0.8, 1.8)
+    # a fachada: o corpo do meio mais à frente (a porta funda e a rosácea), os lados recuados até a empena
+    for s in (-1, 1):
+        m.caixa('blocos', (s * 3.1, -8.1, 3.5), (2.4, 0.6, 7.0), chanfro=0)
+        m.caixa('blocos', (s * 1.525, -8.4, 3.6), (0.75, 1.2, 7.2), chanfro=0)
+    m.perfil('blocos', [(-4.8, 7.0), (4.8, 7.0), (0, 10.6)], -8.4, -7.8)
+    _moldura(m, 'pedra', [(-4.95, 7.0), (0, 10.75), (4.95, 7.0)], -8.45, 0.12)
+    porta = _lanceta(0, 0.4, 1.15, 3.0, 4.3)
+    m.caixa('blocos', (0, -8.4, 5.75), (2.3, 1.2, 2.9), chanfro=0)  # entre a porta e o alto
+    arco = porta[1:-1]
+    for pts in ([(-1.15, 4.3)] + [(x, z) for x, z in arco if x <= 1e-4], [(1.15, 4.3)] + list(reversed([(x, z) for x, z in arco if x >= -1e-4]))):
+        m.perfil('blocos', pts, -9.0, -7.8)
+    # o portal: os arcos em degrau e as colunetas; o tímpano com o quadrifólio de ferro
+    for i, (meia, r) in enumerate(((1.2, 0.09), (1.36, 0.1), (1.52, 0.11))):
+        _moldura(m, 'pedra', _lanceta(0, 0.4, meia, 3.0, 4.3 + 0.18 * i), -9.04 - 0.02 * i, r)
+    for s in (-1, 1):
+        for x in (1.28, 1.44, 1.6):
+            m.tubo('pedra', [Vector((s * x, -9.06, 0.4)), Vector((s * x, -9.06, 3.0))], [0.07, 0.07], lados=6)
+            m.caixa('pedra', (s * x, -9.06, 3.05), (0.18, 0.18, 0.12), chanfro=0)
+    m.perfil('pedra', _lanceta(0, 3.0, 1.15, 3.0, 4.3)[1:], -8.5, -8.3)
+    folha = _flor(0.22, 0.08, 4, 16)
+    m.tubo('ferro', [Vector((x, -8.55, 3.72 + z)) for x, z in folha], [0.025] * len(folha), lados=3, tampa=False)
+    # as folhas da porta, de madeira com as ferragens, abertas para dentro
+    for s in (-1, 1):
+        a = math.radians(74)
+        d = Vector((-s * math.cos(a), math.sin(a), 0))
+        dob = Vector((s * 1.15, -7.85, 0))
+        c = dob + d * 0.56
+        g = math.degrees(math.atan2(d.y, d.x))
+        m.caixa('madeira', (c.x, c.y, 1.7), (1.12, 0.09, 2.6), giro=(0, 0, g), chanfro=0)
+        for z in (0.9, 2.6):
+            m.caixa('ferro', (c.x, c.y, z), (1.0, 0.13, 0.08), giro=(0, 0, g), chanfro=0)
+        argola = dob + d * 0.9
+        m.tubo('ferro', [Vector((argola.x + math.cos(t) * 0.09 * d.x, argola.y + math.cos(t) * 0.09 * d.y - 0.07, 1.7 + math.sin(t) * 0.09))
+                         for t in (k / 6 * math.tau for k in range(7))], [0.015] * 7, lados=3, tampa=False)
+    # a rosácea (o vidro dos dois lados da parede: de fora e de dentro), a moldura, os raios e o anel de pétalas
+    roda = m.arco(16, 0, 5.85, 1.05, 1.05, 0, math.tau)[:-1]
+    for y, sinal in ((-9.02, -1), (-7.78, 1)):
+        m.perfil('vitral', roda, y, y + sinal * 0.02)
+        m.tubo('pedra', [Vector((x, y + sinal * 0.04, z)) for x, z in roda + roda[:1]], [0.12] * 17, lados=4, tampa=False)
+        for k in range(8):
+            t = k / 8 * math.tau
+            m.caixa('pedra', (math.cos(t) * 0.55, y + sinal * 0.05, 5.85 + math.sin(t) * 0.55), (1.0, 0.06, 0.06),
+                    giro=(0, -math.degrees(t), 0), chanfro=0)
+        petalas = _flor(0.42, 0.12, 8, 32)
+        m.tubo('pedra', [Vector((x, y + sinal * 0.06, 5.85 + z)) for x, z in petalas], [0.04] * len(petalas), lados=3, tampa=False)
+    # as torres das quinas da frente, com as agulhas e as gárgulas
+    for s in (-1, 1):
+        m.caixa('pedra-musgo', (s * 4.95, -8.2, 0.4), (1.6, 1.6, 0.8), facetas=1, torto=0.01)
+        m.caixa('blocos', (s * 4.95, -8.2, 4.2), (1.3, 1.3, 8.4), facetas=1, torto=0.006)
+        m.caixa('pedra', (s * 4.95, -8.2, 4.0), (1.42, 1.42, 0.18), chanfro=0, torto=0.004)
+        _pinaculo(m, s * 4.95, -8.2, 8.4, 1.1, 2.6)
+        _gargula(m, s * 4.95, -9.05, 7.0, s)
+    # a torre do sino: o corpo em cima do portal, o campanário aberto nos 4 lados, a cornija, os pináculos e o telhado
+    m.caixa('blocos', (0, -7.3, 8.9), (3.8, 3.4, 3.4), chanfro=0)
+    m.caixa('pedra', (0, -7.3, 7.25), (4.0, 3.6, 0.2), facetas=1, torto=0.004)
+    for x, y in ((-1.55, -8.65), (1.55, -8.65), (-1.55, -5.95), (1.55, -5.95)):
+        m.caixa('blocos', (x, y, 11.75), (0.7, 0.7, 2.3), chanfro=0)
+    for y, f0, f1 in ((-8.65, -9.0, -8.3), (-5.95, -6.3, -5.6)):  # os arcos da frente e de trás
+        for pts in ([(-1.2, 12.9)] + [(x, z) for x, z in _lanceta(0, 10.6, 1.2, 11.6, 12.9)[1:-1] if x <= 1e-4],
+                    [(1.2, 12.9)] + list(reversed([(x, z) for x, z in _lanceta(0, 10.6, 1.2, 11.6, 12.9)[1:-1] if x >= -1e-4]))):
+            m.perfil('blocos', pts, f0, f1)
+    for s in (-1, 1):  # os dos lados
+        for pts in ([(-6.3, 12.9)] + [(x, z) for x, z in _lanceta(-7.3, 10.6, 1.0, 11.8, 12.9)[1:-1] if x <= -7.3 + 1e-4],
+                    [(-8.3, 12.9)] + list(reversed([(x, z) for x, z in _lanceta(-7.3, 10.6, 1.0, 11.8, 12.9)[1:-1] if x >= -7.3 - 1e-4]))):
+            m.perfil('blocos', pts, -s * 1.55 - 0.35, -s * 1.55 + 0.35, giro=(0, 0, 90))
+    m.caixa('pedra', (0, -7.3, 10.6), (4.0, 3.6, 0.16), chanfro=0)  # o parapeito do campanário
+    m.caixa('blocos', (0, -7.3, 13.25), (3.8, 3.4, 0.7), chanfro=0)
+    m.caixa('pedra', (0, -7.3, 13.7), (4.2, 3.8, 0.2), facetas=1, torto=0.005)
+    m.tubo('telhas', [Vector((0, -7.3, 13.8)), Vector((0, -7.3, 16.3))], [2.55, 0.05], lados=4, fase=PONTA)
+    m.caixa('pedra', (0, -7.3, 16.9), (0.2, 0.2, 1.4), chanfro=0)
+    m.caixa('pedra', (0, -7.3, 17.15), (0.8, 0.2, 0.2), chanfro=0)
+    for x, y in ((-1.75, -8.85), (1.75, -8.85), (-1.75, -5.75), (1.75, -5.75)):
+        _pinaculo(m, x, y, 13.8, 0.4, 1.1)
+    # o sino de bronze na viga, com o badalo
+    m.caixa('madeira', (0, -7.3, 12.75), (3.2, 0.24, 0.24), chanfro=0)
+    m.tubo('bronze', [Vector((0, -7.3, z)) for z in (12.62, 12.5, 12.15, 11.75, 11.45, 11.33)],
+           [0.1, 0.32, 0.38, 0.44, 0.58, 0.6], lados=8)
+    m.tubo('ferro', [Vector((0, -7.3, 12.5)), Vector((0, -7.3, 11.4))], [0.03, 0.03], lados=4)
+    m.esfera('ferro', (0, -7.3, 11.35), 0.08)
+    # o telhado de ardósia com a crista de ferro; o forro de madeira e as vigas por dentro
+    _telhado(m, 4.8, 7.0, 10.6, -8.4, 10.4)
+    m.caixa('pedra', (0, 1.0, 10.62), (0.22, 18.8, 0.14), chanfro=0)
+    for i in range(14):
+        y = -5.4 + i * 1.15
+        m.tubo('ferro', [Vector((0, y, 10.65)), Vector((0, y, 11.25))], [0.025, 0.005], lados=4)
+        m.caixa('ferro', (0, y, 11.0), (0.16, 0.025, 0.025), chanfro=0)
+    m.caixa('madeira', (0, 1.0, 7.05), (8.4, 17.6, 0.1), chanfro=0)
+    for y in CONTRAFORTES + (-7.6, 9.6):
+        m.caixa('madeira', (0, y, 6.82), (8.4, 0.3, 0.32), chanfro=0)
+    # dentro: as arcadas de colunas (os vãos de arco entre elas) e o altar em dois degraus no fundo
+    vaos = []
+    lim = (-7.8,) + CONTRAFORTES + (9.8,)
+    for a, b in zip(lim, lim[1:]):
+        a2, b2 = a + (0 if a == -7.8 else 0.35), b - (0 if b == 9.8 else 0.35)
+        vaos.append(((a2 + b2) / 2, (b2 - a2) / 2, 0.4, 4.3, 6.5))
+    for s in (-1, 1):
+        _parede(m, True, s * 2.45, s * 2.95, -7.8, 9.8, 0.4, 7.0, vaos)
+        for y in CONTRAFORTES:
+            m.caixa('pedra', (s * 2.7, y, 0.55), (0.95, 0.95, 0.3), facetas=1, torto=0.006)
+            m.caixa('pedra', (s * 2.7, y, 5.3), (0.95, 0.95, 0.22), facetas=1, torto=0.006)
+    m.caixa('pedra', (0, 8.2, 0.5), (4.9, 3.2, 0.2), torto=0.004, chanfro=0)
+    m.caixa('pedra', (0, 8.6, 0.7), (4.9, 2.4, 0.2), torto=0.004, chanfro=0)
+    return m
+
+
+def _vitral_moldura(m):
+    """O desenho de pedra do vitral (o mainel, a travessa, os dois arquinhos e o quadrifólio no alto)."""
+    meia, alto, ponta = JANELA[0], JANELA[2] - JANELA[1], JANELA[3] - JANELA[1]
+    m.caixa('pedra', (0, 0, alto / 2), (0.09, 0.16, alto), chanfro=0)
+    m.caixa('pedra', (0, 0, 1.3), (2 * meia, 0.12, 0.07), chanfro=0)
+    for s in (-1, 1):
+        arq = _lanceta(s * meia / 2, alto - 0.35, meia / 2 - 0.02, alto - 0.35, alto + 0.05)[1:-1]
+        m.tubo('pedra', [Vector((x, 0, z)) for x, z in arq], [0.035] * len(arq), lados=4, tampa=False)
+    flor = _flor(0.16, 0.06, 4, 16)
+    m.tubo('pedra', [Vector((x, 0, (alto + ponta) / 2 + 0.06 + z)) for x, z in flor], [0.03] * len(flor), lados=3, tampa=False)
+    return meia, alto, ponta
+
+
+def vitral():
+    """O vitral inteiro de uma janela do lado (1,3 x 4,5 m, o pé no peitoril): o vidro aceso e o desenho de pedra."""
+    m = Modelo('vitral', semente=63)
+    meia, alto, ponta = _vitral_moldura(m)
+    m.perfil('vitral', _lanceta(0, 0, meia, alto, ponta), -0.02, 0.02)
+    return m
+
+
+def vitral_quebrado():
+    """O vitral quebrado pelos corvos: o desenho de pedra inteiro, do vidro só os cacos presos na borda (embaixo e no
+    arco), o buraco no meio; os cacos caídos no peitoril, dos dois lados."""
+    m = Modelo('vitral-quebrado', semente=65)
+    meia, alto, ponta = _vitral_moldura(m)
+    for s, (b0, b1, t0, t1) in ((-1, (0.9, 0.5, 3.0, 3.35)), (1, (0.35, 0.75, 3.3, 2.9))):
+        x0, x1 = s * meia, s * 0.05
+        dentes = [(x0 + (x1 - x0) * k / 5, (b0 + (b1 - b0) * k / 5) + (0.18 if k % 2 else -0.1)) for k in range(6)]
+        baixo = [(x0, 0), (x1, 0)] + list(reversed(dentes))
+        cima = [(x0 + (x1 - x0) * k / 5, (t0 + (t1 - t0) * k / 5) + (-0.2 if k % 2 else 0.12)) for k in range(6)]
+        arco = [(x, z) for x, z in _lanceta(0, 0, meia, alto, ponta)[1:-1] if x * s >= -1e-4]
+        if s < 0:
+            arco = list(reversed(arco))
+        topo = cima + [(x1, alto)] + list(reversed(arco))[:-1] if s < 0 else cima + [(x1, alto)] + arco[1:]
+        for pts in (baixo, topo):
+            if s > 0:
+                pts = list(reversed(pts))
+            m.perfil('vitral', pts, -0.02, 0.02)
+    for i in range(7):  # os cacos no peitoril
+        x, y = m.sorte.uniform(-meia, meia), m.sorte.choice((-1, 1)) * m.sorte.uniform(0.06, 0.18)
+        r = m.sorte.uniform(0.05, 0.1)
+        m.perfil('vitral', [(0, 0), (r, r * 0.3), (r * 0.4, r)], -0.005, 0.005, centro=(x, y, 0.01), giro=(90, 0, m.sorte.uniform(0, 360)))
+    return m
+
+
+# ---- o interior da igreja (12/dez, lote 2): peças à parte, cada uma com as suas cópias. A tampa do túmulo corre e o
+# crucifixo sai na mão: por isso são modelos separados.
+def banco_igreja():
+    """O banco de igreja (1,6 m; o assento olha para -y): o assento, o encosto inclinado, o corrimão de cima, as
+    travessas e o genuflexório de trás; as cabeceiras góticas com o trevo e o arquinho entalhados."""
+    m = Modelo('banco-igreja', semente=71)
+    L = 1.6
+    m.caixa('madeira', (0, 0, 0.46), (L, 0.42, 0.06), chanfro=0.01, torto=0.004)
+    m.caixa('madeira', (0, 0.2, 0.8), (L, 0.06, 0.52), giro=(-8, 0, 0), chanfro=0.01, torto=0.004)
+    m.caixa('madeira', (0, 0.25, 1.07), (L + 0.04, 0.1, 0.06), chanfro=0.01)
+    m.caixa('madeira', (0, 0.1, 0.14), (L - 0.1, 0.06, 0.06), chanfro=0)
+    m.caixa('madeira', (0, 0.45, 0.14), (L - 0.12, 0.14, 0.06), chanfro=0.008)  # o genuflexório de quem senta atrás
+    cab = [(-0.26, 0), (0.52, 0), (0.52, 0.2), (0.3, 0.2), (0.3, 0.95), (0.2, 1.12), (0.1, 1.02), (-0.05, 0.62), (-0.26, 0.58)]
+    for s in (-1, 1):
+        m.perfil('madeira', cab, -(s * 0.8 + 0.03), -(s * 0.8 - 0.03), giro=(0, 0, 90), torto=0.004)
+        m.tubo('madeira', [Vector((s * 0.835, u + 0.16, 0.72 + z)) for u, z in _flor(0.07, 0.025, 3, 12)], [0.012] * 13, lados=3, tampa=False)
+        arq = _lanceta(0.12, 0.12, 0.12, 0.34, 0.54)
+        m.tubo('madeira', [Vector((s * 0.835, u, z)) for u, z in arq], [0.012] * len(arq), lados=3, tampa=False)
+    return m
+
+
+def _corvo(m, cx, cz, y0, y1, vira=1):
+    """O corvo em relevo (o perfil de lado, pousado; vira = -1 olha para a esquerda) e o galho onde pousa."""
+    pts = [(-0.17, -0.06), (-0.08, -0.04), (0.02, -0.08), (0.1, -0.06), (0.12, 0.02), (0.1, 0.08), (0.14, 0.1), (0.21, 0.09),
+           (0.14, 0.13), (0.1, 0.15), (0.05, 0.13), (0.0, 0.06), (-0.1, 0.04)]
+    pts = [(cx + vira * x, cz + z) for x, z in pts]
+    m.perfil('pedra', pts if vira > 0 else list(reversed(pts)), y0, y1)
+    m.caixa('pedra', (cx, (y0 + y1) / 2, cz - 0.1), (0.36, abs(y1 - y0), 0.025), chanfro=0)
+
+
+def tumulo():
+    """O túmulo do Mestre (2,6 x 1,4 m; a frente é -y): oco, com o forro de pano amarrotado dentro e a borda onde a
+    tampa assenta; na frente, as pilastras com os pináculos, os três arcos com os dois corvos e o quadrifólio no meio;
+    as velas nas quinas."""
+    m = Modelo('tumulo', semente=73)
+    m.caixa('pedra', (0, 0, 0.075), (2.9, 1.7, 0.15), facetas=1, torto=0.006)
+    m.caixa('pedra-musgo', (0, 0, 0.2), (2.6, 1.4, 0.1), chanfro=0, torto=0.004)
+    for s in (-1, 1):
+        m.caixa('pedra', (0, s * 0.55, 0.62), (2.4, 0.16, 0.74), chanfro=0, torto=0.003)
+        m.caixa('pedra', (s * 1.12, 0, 0.62), (0.16, 0.94, 0.74), chanfro=0, torto=0.003)
+        m.caixa('pedra', (0, s * 0.6, 1.02), (2.5, 0.14, 0.08), chanfro=0)
+        m.caixa('pedra', (s * 1.18, 0, 1.02), (0.14, 1.06, 0.08), chanfro=0)
+        q = _flor(0.12, 0.05, 4, 16)
+        m.tubo('pedra', [Vector((s * 1.215, x, 0.62 + z)) for x, z in q], [0.022] * len(q), lados=3, tampa=False)
+    m.caixa('pedra', (0, 0, 0.5), (2.1, 0.95, 0.1), chanfro=0)
+    m.caixa('tecido', (0, 0, 0.58), (2.06, 0.92, 0.06), facetas=1, torto=0.025)
+    y = -0.64
+    for x in (-1.15, -0.39, 0.39, 1.15):
+        m.caixa('pedra', (x, y, 0.62), (0.11, 0.06, 0.74), chanfro=0)
+        m.tubo('pedra', [Vector((x, y, 1.06)), Vector((x, y, 1.17))], [0.045, 0.005], lados=4, fase=PONTA)
+    for cx in (-0.77, 0.0, 0.77):
+        arq = _lanceta(cx, 0.3, 0.31, 0.56, 0.94)
+        m.tubo('pedra', [Vector((x, y - 0.005, z)) for x, z in arq], [0.025] * len(arq), lados=4, tampa=False)
+    _corvo(m, -0.77, 0.55, y - 0.03, y + 0.01, vira=-1)
+    _corvo(m, 0.77, 0.55, y - 0.03, y + 0.01)
+    q = _flor(0.13, 0.05, 4, 16)
+    m.tubo('pedra', [Vector((x, y - 0.01, 0.6 + z)) for x, z in q], [0.025] * len(q), lados=3, tampa=False)
+    for s in (-1, 1):
+        for i, (dx, dy, h) in enumerate(((0.0, 0.0, 0.3), (0.13, 0.08, 0.2), (-0.05, 0.14, 0.14))):
+            _vela(m, s * (1.32 - dx), -0.72 + dy, 0.15, h)
+    return m
+
+
+def tumulo_tampa():
+    """A tampa do túmulo (o pé em z = 0, assenta na borda): a laje e, deitada nela, a figura de pedra de capuz com as
+    mãos cruzadas no peito (a cabeça em +x); os remates em ponta nas cabeceiras."""
+    m = Modelo('tumulo-tampa', semente=75)
+    m.caixa('pedra', (0, 0, 0.08), (2.56, 1.26, 0.16), facetas=1, torto=0.005)
+    m.caixa('pedra', (0, 0, 0.18), (2.3, 1.0, 0.05), chanfro=0)
+    m.tubo('pedra', [Vector((-1.0, 0, 0.27)), Vector((-0.6, 0, 0.31)), Vector((0.1, 0, 0.35)), Vector((0.6, 0, 0.35))],
+           [0.16, 0.21, 0.25, 0.22], lados=6, torto=0.012)
+    for s in (-1, 1):  # as dobras do manto, caindo dos lados
+        m.tubo('pedra', [Vector((-0.95, s * 0.2, 0.22)), Vector((-0.2, s * 0.26, 0.24)), Vector((0.5, s * 0.24, 0.26))], [0.05, 0.07, 0.05], lados=4, torto=0.01)
+        m.tubo('pedra', [Vector((-1.08, s * 0.08, 0.3)), Vector((-1.12, s * 0.08, 0.44))], [0.06, 0.035], lados=4)  # os pés
+        m.tubo('pedra', [Vector((0.12, s * 0.2, 0.48)), Vector((0.36, -s * 0.06, 0.6))], [0.06, 0.045], lados=5)  # os braços cruzados
+        m.perfil('pedra', [(-0.16, 0), (0.16, 0), (0, 0.24)], -0.05, 0.05, centro=(s * 1.16, 0, 0.2), giro=(0, 0, 90))
+    m.esfera('pedra', (0.8, 0, 0.4), 0.18, torto=0.01)  # o capuz
+    m.tubo('pedra', [Vector((0.62, 0, 0.38)), Vector((0.98, 0, 0.45))], [0.21, 0.1], lados=6, torto=0.01)
+    return m
+
+
+def crucifixo():
+    """O crucifixo dourado (0,6 m, em pé no plano xz, o pé em z = 0): as hastes, as quatro pontas em flor e o medalhão no
+    cruzamento, com a pedra acesa."""
+    m = Modelo('crucifixo', semente=77)
+    m.caixa('ouro', (0, 0, 0.3), (0.07, 0.06, 0.6), chanfro=0.008)
+    m.caixa('ouro', (0, 0, 0.42), (0.38, 0.06, 0.07), chanfro=0.008)
+    flor = [(0, -0.03), (0.055, 0.02), (0.035, 0.05), (0.05, 0.09), (0, 0.075), (-0.05, 0.09), (-0.035, 0.05), (-0.055, 0.02)]
+    for x, z, ang in ((0, 0.6, 0), (0, 0.0, 180), (0.19, 0.42, 90), (-0.19, 0.42, -90)):
+        m.perfil('ouro', flor, -0.034, 0.034, centro=(x, 0, z), giro=(0, ang, 0))
+    m.tubo('ouro', [Vector((0, -0.045, 0.42)), Vector((0, 0.045, 0.42))], [0.065, 0.065], lados=8)
+    m.esfera('luz', (0, -0.05, 0.42), 0.032)
+    m.esfera('luz', (0, 0.05, 0.42), 0.032)
+    return m
+
+
+def estandarte():
+    """O estandarte (0,7 x 1,6 m, o pé em z = 0): a vara de ferro, o pano vermelho com a barra rasgada embaixo e a
+    flor-de-lis clara dos dois lados."""
+    m = Modelo('estandarte', semente=79)
+    m.tubo('ferro', [Vector((-0.45, 0, 1.62)), Vector((0.45, 0, 1.62))], [0.022, 0.022], lados=5)
+    for s in (-1, 1):
+        m.esfera('ferro', (s * 0.47, 0, 1.62), 0.04)
+    rasgo = [(-0.35 + 0.7 * i / 9, (0.06 if i % 2 else 0.28) + 0.08 * m.sorte.random() + (0.25 if i in (5, 6) else 0)) for i in range(10)]
+    m.perfil('tecido', [(0.35, 1.6), (-0.35, 1.6)] + rasgo, -0.012, 0.012, torto=0.006)
+    lis = ([(0, 0.17), (-0.045, 0.07), (-0.03, -0.02), (0.03, -0.02), (0.045, 0.07)],
+           [(0.03, 0.0), (0.08, -0.05), (0.15, -0.04), (0.16, 0.06), (0.1, 0.1)],
+           [(-0.03, 0.0), (-0.1, 0.1), (-0.16, 0.06), (-0.15, -0.04), (-0.08, -0.05)],
+           [(-0.09, -0.04), (-0.09, -0.08), (0.09, -0.08), (0.09, -0.04)],
+           [(-0.03, -0.08), (-0.06, -0.16), (0.06, -0.16), (0.03, -0.08)])
+    for y0, y1 in ((-0.026, -0.012), (0.012, 0.026)):
+        for p in lis:
+            m.perfil('marmore', [(x, 1.0 + z) for x, z in p], y0, y1)
+        m.caixa('marmore', (0, (y0 + y1) / 2, 1.48), (0.7, 0.014, 0.03), chanfro=0)
+    return m
+
+
+def arandela():
+    """A arandela de ferro (presa na parede em y = 0, sai para -y; o meio da placa em z = 0): a placa, o braço curvo, o
+    copo e a vela acesa."""
+    m = Modelo('arandela', semente=81)
+    m.caixa('ferro', (0, -0.02, 0), (0.12, 0.04, 0.3), chanfro=0.006)
+    m.tubo('ferro', [Vector((0, -0.04, -0.08)), Vector((0, -0.18, -0.06)), Vector((0, -0.26, 0.02)), Vector((0, -0.28, 0.1))], [0.018] * 4, lados=4)
+    m.tubo('ferro', [Vector((0, -0.28, 0.1)), Vector((0, -0.28, 0.15))], [0.05, 0.07], lados=6)
+    _vela(m, 0, -0.28, 0.15, 0.17)
+    m.tubo('cera', [Vector((0.05, -0.28, 0.15)), Vector((0.06, -0.28, 0.08))], [0.018, 0.008], lados=4)  # a cera escorrida
+    return m
+
+
+def tapete():
+    """O tapete do corredor (1 x 14 m, ao longo de y): o pano vermelho com dois buracos, as pontas desfiadas."""
+    m = Modelo('tapete', semente=83)
+    for a, b, c, d in ((-7.0, -2.6, -0.5, 0.5), (-2.6, -1.9, -0.5, -0.12), (-2.6, -1.9, 0.26, 0.5), (-1.9, 3.4, -0.5, 0.5),
+                       (3.4, 4.3, -0.5, 0.02), (4.3, 7.0, -0.5, 0.5)):
+        m.caixa('tecido', ((c + d) / 2, (a + b) / 2, 0.008), (d - c, b - a, 0.016), chanfro=0, torto=0.003)
+    for y in (-7.0, 7.0):
+        for k in range(9):
+            x = -0.45 + k * 0.1125
+            m.caixa('tecido', (x, y + math.copysign(0.05, y), 0.006), (0.04, 0.1, 0.012), giro=(0, 0, m.sorte.uniform(-20, 20)), chanfro=0)
+    return m
+
+
+def velas_chao():
+    """As velas no chão: a poça de cera e cinco velas de alturas diferentes."""
+    m = Modelo('velas-chao', semente=85)
+    m.tubo('cera', [Vector((0, 0, 0)), Vector((0, 0, 0.03))], [0.24, 0.2], lados=7, torto=0.01)
+    for x, y, h in ((0, 0, 0.34), (0.12, 0.06, 0.22), (-0.1, 0.08, 0.17), (0.04, -0.12, 0.13), (-0.13, -0.06, 0.27)):
+        _vela(m, x, y, 0.03, h)
+    return m
+
+
+def entulho_pedra():
+    """As pedras caídas: seis blocos lascados de tamanhos diferentes, uns sobre os outros."""
+    m = Modelo('entulho-pedra', semente=87)
+    for i in range(6):
+        a, r = m.sorte.uniform(0, math.tau), m.sorte.uniform(0, 0.5)
+        t = m.sorte.uniform(0.15, 0.42)
+        m.caixa('blocos' if i % 2 else 'pedra', (math.cos(a) * r, math.sin(a) * r, t * 0.35 + (0.15 if i == 5 else 0)),
+                (t * 1.3, t, t * 0.7), giro=(m.sorte.uniform(-15, 15), m.sorte.uniform(-15, 15), m.sorte.uniform(0, 90)), facetas=1, torto=0.03)
+    return m
+
+
+# ---- o jardim em volta da igreja (12/dez, lote 3; a folha das peças do jardim): os arbustos, a roseira, o canteiro, a
+# cerca viva em peças que se encaixam (2 m), o chafariz, as estátuas, o banco, o bebedouro, o arco de rosas, o poste e o
+# meio-fio. A frente é -y.
+def _moita(m, cx, cy, z0, raio, n, alto=1.0):
+    """Um arbusto: bolas facetadas de folhas, a maior no meio e as outras em volta, formando a copa redonda."""
+    m.esfera('folhas', (cx, cy, z0 + raio * 0.8 * alto), raio, torto=raio * 0.12)
+    pts = []
+    for i in range(n):
+        a = i / n * math.tau + m.sorte.uniform(-0.3, 0.3)
+        r = raio * m.sorte.uniform(0.75, 0.9)
+        p = (cx + math.cos(a) * raio * 0.7, cy + math.sin(a) * raio * 0.7, z0 + r * m.sorte.uniform(0.6, 0.9) * alto)
+        m.esfera('folhas', p, r, torto=r * 0.12)
+        pts.append((p, r, a))
+    return pts
+
+
+def _flor_aberta(m, x, y, z, r, a, fam='marmore', miolo='ouro'):
+    """Uma flor de cinco pétalas virada para fora (a), com o miolo."""
+    pet = [(r * math.cos(t) * (1 if k % 2 == 0 else 0.45), r * math.sin(t) * (1 if k % 2 == 0 else 0.45))
+           for k, t in enumerate(j / 10 * math.tau for j in range(10))]
+    m.perfil(fam, pet, -0.008, 0.008, centro=(x, y, z), giro=(m.sorte.uniform(-25, 25), 0, math.degrees(a) - 90))
+    m.esfera(miolo, (x + math.cos(a) * 0.012, y + math.sin(a) * 0.012, z), r * 0.28)
+
+
+def arbusto():
+    m = Modelo('arbusto', semente=91)
+    _moita(m, 0, 0, 0, 0.55, 6)
+    return m
+
+
+def arbusto_pequeno():
+    m = Modelo('arbusto-pequeno', semente=93)
+    _moita(m, 0, 0, 0, 0.36, 4)
+    return m
+
+
+def arbusto_flores():
+    """O arbusto com as flores brancas espalhadas pela copa."""
+    m = Modelo('arbusto-flores', semente=95)
+    for (px, py, pz), r, a in _moita(m, 0, 0, 0, 0.48, 6):
+        for k in range(2):
+            b = a + m.sorte.uniform(-0.6, 0.6)
+            _flor_aberta(m, px + math.cos(b) * r * 0.95, py + math.sin(b) * r * 0.95, pz + m.sorte.uniform(-0.1, 0.25) * r, 0.07, b)
+    for k in range(3):
+        b = k / 3 * math.tau + 0.4
+        _flor_aberta(m, math.cos(b) * 0.3, math.sin(b) * 0.3, 0.7, 0.07, b)
+    return m
+
+
+def roseira():
+    """A roseira morta: os galhos secos e espinhosos saindo do pé, umas folhas e as rosas vermelhas nas pontas."""
+    m = Modelo('roseira', semente=97)
+    for i in range(7):
+        a = i / 7 * math.tau + m.sorte.uniform(-0.3, 0.3)
+        lean = m.sorte.uniform(0.25, 0.5)
+        alto = m.sorte.uniform(0.8, 1.25)
+        pts = [Vector((0, 0, 0)), Vector((math.cos(a) * lean * 0.3, math.sin(a) * lean * 0.3, alto * 0.45)),
+               Vector((math.cos(a + 0.3) * lean * 0.8, math.sin(a + 0.3) * lean * 0.8, alto * 0.8)),
+               Vector((math.cos(a + 0.5) * lean, math.sin(a + 0.5) * lean, alto))]
+        m.tubo('casca', pts, [0.03, 0.022, 0.015, 0.008], lados=4, torto=0.01)
+        for k in (1, 2):  # os espinhos e um galhinho
+            p = pts[k]
+            m.tubo('casca', [p, p + Vector((math.cos(a + 1.5) * 0.06, math.sin(a + 1.5) * 0.06, 0.02))], [0.01, 0.001], lados=3)
+        m.caixa('folhas', (pts[2].x, pts[2].y, pts[2].z - 0.05), (0.1, 0.06, 0.02), giro=(20, 0, math.degrees(a)), chanfro=0)
+        if i % 3 != 2:  # a rosa: o botão e as pétalas em volta
+            p = pts[3]
+            m.esfera('tecido', (p.x, p.y, p.z + 0.03), 0.055, torto=0.008)
+            for k in range(4):
+                b = k / 4 * math.tau
+                m.caixa('tecido', (p.x + math.cos(b) * 0.04, p.y + math.sin(b) * 0.04, p.z + 0.02), (0.06, 0.02, 0.05),
+                        giro=(0, 25, math.degrees(b) + 90), chanfro=0)
+    return m
+
+
+def canteiro():
+    """O canteiro (1,6 x 0,8 m): a borda de blocos, a terra, os lírios brancos com as folhas compridas e os tufos."""
+    m = Modelo('canteiro', semente=99)
+    for s in (-1, 1):
+        m.caixa('blocos', (0, s * 0.33, 0.11), (1.6, 0.14, 0.22), facetas=1, torto=0.008)
+        m.caixa('blocos', (s * 0.73, 0, 0.11), (0.14, 0.52, 0.22), facetas=1, torto=0.008)
+    m.caixa('terra', (0, 0, 0.1), (1.32, 0.52, 0.14), chanfro=0, torto=0.01)
+    for i in range(7):
+        x, y = -0.55 + i * 0.18 + m.sorte.uniform(-0.04, 0.04), m.sorte.uniform(-0.14, 0.14)
+        h = m.sorte.uniform(0.35, 0.55)
+        m.tubo('folhas', [Vector((x, y, 0.15)), Vector((x + 0.02, y, 0.15 + h))], [0.012, 0.01], lados=3)
+        for k in range(2):  # as folhas compridas
+            b = m.sorte.uniform(0, math.tau)
+            m.caixa('folhas', (x + math.cos(b) * 0.07, y + math.sin(b) * 0.07, 0.25), (0.16, 0.035, 0.012),
+                    giro=(0, -35, math.degrees(b)), chanfro=0)
+        b = m.sorte.uniform(0, math.tau)  # o lírio: a trombeta branca aberta para o lado
+        topo = Vector((x + 0.02, y, 0.15 + h))
+        boca = topo + Vector((math.cos(b) * 0.12, math.sin(b) * 0.12, 0.03))
+        m.tubo('marmore', [topo, boca], [0.015, 0.06], lados=6)
+        if i % 2:
+            m.esfera('folhas', (x + 0.06, -y * 0.7, 0.2), 0.1, torto=0.015)
+    return m
+
+
+def _base_cerca(m, x0, x1, y=0.0, falha=()):
+    """A base de pedra da cerca viva (de x0 a x1): blocos de 0,5 m, lascados; falha = os que faltam."""
+    n = max(1, round((x1 - x0) / 0.5))
+    for k in range(n):
+        if k in falha:
+            continue
+        w = (x1 - x0) / n
+        m.caixa('pedra-musgo', (x0 + w * (k + 0.5), y, 0.12), (w - 0.02, 0.66, 0.24), facetas=1, torto=0.012)
+
+
+def _sebe(m, x0, x1, z0, z1, y=0.0):
+    """Um bloco de cerca viva podada (folhas), facetado e um pouco torto, com as bolinhas no alto."""
+    m.caixa('folhas', ((x0 + x1) / 2, y, (z0 + z1) / 2), (x1 - x0, 0.56, z1 - z0), facetas=1, torto=0.04)
+    for k in range(max(1, int((x1 - x0) / 0.7))):
+        x = x0 + (k + 0.5) * (x1 - x0) / max(1, int((x1 - x0) / 0.7))
+        m.esfera('folhas', (x + m.sorte.uniform(-0.1, 0.1), y + m.sorte.uniform(-0.1, 0.1), z1 - 0.06), 0.2, torto=0.03)
+
+
+def cerca_viva():
+    """A cerca viva reta (2 m, ao longo de x): a base de pedra e a sebe de 1,3 m."""
+    m = Modelo('cerca-viva', semente=101)
+    _base_cerca(m, -1, 1)
+    _sebe(m, -1, 1, 0.24, 1.55)
+    return m
+
+
+def cerca_viva_arco():
+    """A cerca viva com a passagem em arco (2,4 m): a sebe dos lados e o arco de folhas por cima."""
+    m = Modelo('cerca-viva-arco', semente=103)
+    _base_cerca(m, -1.2, -0.6)
+    _base_cerca(m, 0.6, 1.2)
+    _parede(m, False, -0.28, 0.28, -1.2, 1.2, 0.24, 2.3, [(0, 0.6, 0.24, 1.6, 2.1)], fam='folhas')
+    for x in (-0.85, -0.4, 0.0, 0.4, 0.85):
+        m.esfera('folhas', (x, m.sorte.uniform(-0.08, 0.08), 2.26), 0.22, torto=0.03)
+    return m
+
+
+def cerca_viva_canto():
+    """O canto da cerca viva: duas sebes de 1 m, uma em x e outra em y, que se encontram na quina (0, 0)."""
+    m = Modelo('cerca-viva-canto', semente=105)
+    _base_cerca(m, -0.33, 1)
+    _sebe(m, -0.28, 1, 0.24, 1.55)
+    m.caixa('pedra-musgo', (0, 0.66, 0.12), (0.66, 1.0, 0.24), facetas=1, torto=0.012)
+    m.caixa('folhas', (0, 0.66, 0.9), (0.56, 1.0, 1.31), facetas=1, torto=0.04)
+    m.esfera('folhas', (0, 0.7, 1.5), 0.2, torto=0.03)
+    return m
+
+
+def cerca_viva_quebrada():
+    """A cerca viva falhada (2 m): um pedaço inteiro, um baixo, o buraco entre eles e um bloco da base caído."""
+    m = Modelo('cerca-viva-quebrada', semente=107)
+    _base_cerca(m, -1, 1, falha=(2,))
+    _sebe(m, -1, -0.15, 0.24, 1.55)
+    _sebe(m, 0.45, 1, 0.24, 0.95)
+    m.esfera('folhas', (0.15, 0.05, 0.35), 0.2, torto=0.04)
+    m.caixa('pedra-musgo', (0.2, -0.55, 0.1), (0.45, 0.6, 0.2), giro=(8, 0, 25), facetas=1, torto=0.02)
+    return m
+
+
+def cerca_viva_pilar():
+    """O pilar de cerca viva (0,6 m), mais alto: o ponto de encontro das sebes, o fim de uma fileira."""
+    m = Modelo('cerca-viva-pilar', semente=109)
+    m.caixa('pedra-musgo', (0, 0, 0.14), (0.72, 0.72, 0.28), facetas=1, torto=0.012)
+    m.caixa('folhas', (0, 0, 1.03), (0.62, 0.62, 1.5), facetas=1, torto=0.04)
+    m.esfera('folhas', (0, 0, 1.78), 0.25, torto=0.03)
+    return m
+
+
+def chafariz():
+    """O chafariz (3,2 m): a bacia de 8 lados com a borda e os quadrifólios, a água, a coluna com a taça de cima
+    transbordando nos quatro fios d'água. O anjo pequeno do alto é uma cópia do anjo, no jogo."""
+    m = Modelo('chafariz', semente=111)
+    r, n = 1.6, 8
+    lado = 2 * r * math.sin(math.pi / n)
+    ap = r * math.cos(math.pi / n)
+    for k in range(n):
+        a = k / n * math.tau
+        c, s = math.cos(a), math.sin(a)
+        m.caixa('blocos', (c * (ap - 0.14), s * (ap - 0.14), 0.3), (0.28, lado + 0.02, 0.6), giro=(0, 0, math.degrees(a)), chanfro=0)
+        m.caixa('pedra', (c * (ap - 0.14), s * (ap - 0.14), 0.64), (0.38, lado + 0.1, 0.09), giro=(0, 0, math.degrees(a)), facetas=1, torto=0.005)
+        if k % 2:
+            q = _flor(0.12, 0.05, 4, 16)
+            m.tubo('pedra', [Vector((c * (ap + 0.01) - s * u, s * (ap + 0.01) + c * u, 0.32 + z)) for u, z in q], [0.022] * len(q), lados=3, tampa=False)
+    m.tubo('agua', [Vector((0, 0, 0.05)), Vector((0, 0, 0.5))], [ap - 0.26, ap - 0.26], lados=n, fase=math.pi / n)
+    m.tubo('pedra', [Vector((0, 0, 0.5)), Vector((0, 0, 0.62)), Vector((0, 0, 1.3))], [0.36, 0.24, 0.2], lados=8, torto=0.006)
+    m.tubo('pedra', [Vector((0, 0, 1.25)), Vector((0, 0, 1.38)), Vector((0, 0, 1.5))], [0.25, 0.62, 0.8], lados=8, torto=0.006)
+    m.tubo('agua', [Vector((0, 0, 1.48)), Vector((0, 0, 1.52))], [0.7, 0.7], lados=8)
+    m.tubo('pedra', [Vector((0, 0, 1.5)), Vector((0, 0, 1.62))], [0.26, 0.22], lados=8)
+    for k in range(4):
+        a = k / 4 * math.tau + math.pi / 8
+        c, s = math.cos(a), math.sin(a)
+        m.tubo('agua', [Vector((c * 0.8, s * 0.8, 1.5)), Vector((c * 0.86, s * 0.86, 1.36)), Vector((c * 0.9, s * 0.9, 0.5))],
+               [0.018, 0.014, 0.03], lados=3)
+    return m
+
+
+def estatua_encapuzada():
+    """A figura encapuzada sentada no pedestal (a que chora com a mão no rosto, as referências do jardim)."""
+    m = Modelo('estatua-encapuzada', semente=113)
+    m.caixa('pedra-musgo', (0, 0, 0.12), (1.2, 1.0, 0.24), facetas=1, torto=0.01)
+    m.caixa('blocos', (0, 0, 0.6), (1.0, 0.8, 0.72), facetas=1, torto=0.008)
+    m.caixa('pedra', (0, 0, 1.0), (1.1, 0.9, 0.1), facetas=1, torto=0.006)
+    m.caixa('pedra', (0, -0.41, 0.6), (0.06, 0.02, 0.36), chanfro=0)  # a cruz na frente
+    m.caixa('pedra', (0, -0.41, 0.66), (0.24, 0.02, 0.06), chanfro=0)
+    # o corpo: o manto sentado (largo embaixo), os joelhos para a frente, as costas curvadas
+    m.tubo('pedra', [Vector((0, 0.08, 1.05)), Vector((0, 0.06, 1.4)), Vector((0, -0.02, 1.75)), Vector((0, -0.1, 1.9))],
+           [0.42, 0.33, 0.24, 0.14], lados=7, torto=0.025)
+    m.caixa('pedra', (0, -0.22, 1.2), (0.62, 0.45, 0.28), facetas=1, torto=0.02)
+    m.tubo('pedra', [Vector((0, -0.42, 1.05)), Vector((0, -0.46, 1.3))], [0.33, 0.3], lados=6, torto=0.02)  # o manto caindo na frente
+    m.esfera('pedra', (0, -0.16, 1.98), 0.17, torto=0.015)  # o capuz
+    m.tubo('pedra', [Vector((0, -0.05, 1.98)), Vector((0, 0.08, 2.1))], [0.16, 0.05], lados=5)
+    m.tubo('pedra', [Vector((0.16, -0.1, 1.68)), Vector((0.14, -0.34, 1.5)), Vector((0.05, -0.3, 1.92))], [0.07, 0.06, 0.05], lados=5)
+    m.tubo('pedra', [Vector((-0.16, -0.1, 1.68)), Vector((-0.12, -0.36, 1.36))], [0.07, 0.05], lados=5)
+    return m
+
+
+def estatua_santa():
+    """A santa no pedestal: o manto em pé com as pregas, as mãos postas, a cabeça coberta e a auréola."""
+    m = Modelo('estatua-santa', semente=115)
+    m.caixa('pedra-musgo', (0, 0, 0.12), (0.95, 0.95, 0.24), facetas=1, torto=0.01)
+    m.caixa('blocos', (0, 0, 0.66), (0.72, 0.72, 0.84), facetas=1, torto=0.008)
+    m.caixa('pedra', (0, 0, 1.12), (0.84, 0.84, 0.1), facetas=1, torto=0.006)
+    q = _flor(0.14, 0.05, 4, 16)
+    m.tubo('pedra', [Vector((x, -0.37, 0.66 + z)) for x, z in q], [0.022] * len(q), lados=3, tampa=False)
+    m.tubo('pedra', [Vector((0, 0, 1.15)), Vector((0, 0, 1.5)), Vector((0, 0, 2.1)), Vector((0, 0, 2.42))],
+           [0.32, 0.25, 0.2, 0.15], lados=7, torto=0.02)
+    m.esfera('pedra', (0, -0.02, 2.56), 0.13, torto=0.01)
+    m.tubo('pedra', [Vector((0, 0.03, 2.5)), Vector((0, 0.04, 2.7))], [0.16, 0.05], lados=6)  # o véu
+    for s in (-1, 1):
+        m.tubo('pedra', [Vector((s * 0.15, 0, 2.3)), Vector((s * 0.12, -0.12, 2.05)), Vector((s * 0.03, -0.2, 2.18))], [0.06, 0.05, 0.04], lados=5)
+    m.caixa('pedra', (0, -0.21, 2.24), (0.06, 0.05, 0.14), chanfro=0)  # as mãos postas
+    halo = m.arco(13, 0, 2.6, 0.22, 0.22, 0, math.tau)
+    m.tubo('pedra', [Vector((x, 0.1, z)) for x, z in halo], [0.02] * len(halo), lados=3, tampa=False)
+    return m
+
+
+def banco_jardim():
+    """O banco de jardim (1,5 m): o ferro dos pés e dos braços em curva, as ripas de madeira e os arabescos do encosto."""
+    m = Modelo('banco-jardim', semente=117)
+    for y, z in ((-0.15, 0.45), (0.0, 0.46), (0.15, 0.45)):
+        m.caixa('madeira', (0, y, z), (1.5, 0.12, 0.035), chanfro=0.006)
+    for z in (0.68, 0.84):
+        m.caixa('madeira', (0, 0.27, z), (1.5, 0.035, 0.11), giro=(-12, 0, 0), chanfro=0.006)
+    for s in (-1, 1):
+        x = s * 0.7
+        m.tubo('ferro', [Vector((x, -0.25, 0)), Vector((x, -0.2, 0.25)), Vector((x, -0.22, 0.43)), Vector((x, -0.3, 0.6)), Vector((x, -0.18, 0.66))],
+               [0.022] * 5, lados=4)  # o pé da frente e o braço
+        m.tubo('ferro', [Vector((x, 0.28, 0)), Vector((x, 0.2, 0.25)), Vector((x, 0.24, 0.45)), Vector((x, 0.33, 0.95))], [0.022] * 4, lados=4)
+        m.tubo('ferro', [Vector((x, -0.25, 0.62)), Vector((x, 0.0, 0.64)), Vector((x, 0.26, 0.6))], [0.018] * 3, lados=4)
+        q = _flor(0.08, 0.03, 3, 12)
+        m.tubo('ferro', [Vector((x, 0.0 + u, 0.24 + z)) for u, z in q], [0.012] * len(q), lados=3, tampa=False)
+    for x in (-0.35, 0.35):
+        espiral = [(x + math.cos(t) * (0.09 - t * 0.008), 0.76 + math.sin(t) * (0.09 - t * 0.008)) for t in (k * 0.6 for k in range(14))]
+        m.tubo('ferro', [Vector((u, 0.3, z)) for u, z in espiral], [0.012] * len(espiral), lados=3, tampa=False)
+    return m
+
+
+def bebedouro():
+    """O bebedouro de pássaros: o pé de pedra em balaústre e a bacia rasa com a água."""
+    m = Modelo('bebedouro', semente=119)
+    m.caixa('pedra-musgo', (0, 0, 0.06), (0.5, 0.5, 0.12), facetas=1, torto=0.008)
+    m.tubo('pedra', [Vector((0, 0, 0.12)), Vector((0, 0, 0.3)), Vector((0, 0, 0.55)), Vector((0, 0, 0.75))], [0.18, 0.11, 0.14, 0.1], lados=8, torto=0.006)
+    m.tubo('pedra', [Vector((0, 0, 0.75)), Vector((0, 0, 0.85)), Vector((0, 0, 0.95))], [0.12, 0.4, 0.45], lados=10, torto=0.006)
+    m.tubo('agua', [Vector((0, 0, 0.93)), Vector((0, 0, 0.955))], [0.38, 0.38], lados=10)
+    return m
+
+
+def arco_rosas():
+    """O arco de ferro com as rosas (1,6 m de vão, 2,8 m): as bases de pedra, as colunas de treliça, o arco com as pontas
+    de lança, a hera subindo e as rosas."""
+    m = Modelo('arco-rosas', semente=121)
+    for s in (-1, 1):
+        x = s * 0.95
+        m.caixa('pedra-musgo', (x, 0, 0.25), (0.46, 0.46, 0.5), facetas=1, torto=0.01)
+        for dx in (-0.15, 0.15):
+            for dy in (-0.15, 0.15):
+                m.tubo('ferro', [Vector((x + dx, dy, 0.5)), Vector((x + dx, dy, 2.2))], [0.018, 0.018], lados=4)
+        for z in (0.9, 1.4, 1.9):
+            m.caixa('ferro', (x, 0, z), (0.34, 0.34, 0.03), chanfro=0)
+        for k in range(6):  # a treliça em x dos lados
+            z = 0.55 + k * 0.27
+            for dy in (-0.15, 0.15):
+                m.tubo('ferro', [Vector((x - 0.15, dy, z)), Vector((x + 0.15, dy, z + 0.27))], [0.01, 0.01], lados=3)
+        # o capitel de pedra no alto da coluna (12/dez, a pedido: o arco sai de dentro dele) e a ponta de ferro em cima
+        m.caixa('pedra-musgo', (x, 0, 2.28), (0.5, 0.5, 0.16), facetas=1, torto=0.008)
+        m.caixa('pedra', (x, 0, 2.39), (0.38, 0.38, 0.06), facetas=1, torto=0.006)
+        m.tubo('ferro', [Vector((x, 0, 2.42)), Vector((x, 0, 2.85))], [0.03, 0.005], lados=4)
+    for dy in (-0.15, 0.15):
+        arco = m.arco(9, 0, 2.3, 0.95, 0.45, 0, math.pi)
+        m.tubo('ferro', [Vector((x, dy, z)) for x, z in arco], [0.02] * len(arco), lados=4, tampa=False)
+    for k in range(9):  # a hera subindo e as rosas
+        s = -1 if k < 5 else 1
+        z = 0.7 + (k % 5) * 0.36
+        p = (s * (0.95 + m.sorte.uniform(-0.2, 0.2)), m.sorte.choice((-0.2, 0.2)), z)
+        m.esfera('folhas', p, m.sorte.uniform(0.1, 0.16), torto=0.03)
+        if k % 2:
+            m.esfera('tecido', (p[0], p[1] * 1.2, p[2] + 0.08), 0.055, torto=0.008)
+    for x in (-0.6, -0.2, 0.3, 0.65):
+        m.esfera('folhas', (x, m.sorte.uniform(-0.1, 0.1), 2.3 + 0.45 * math.sqrt(max(0, 1 - (x / 0.95) ** 2))), 0.16, torto=0.03)
+    m.esfera('tecido', (0.3, -0.2, 2.72), 0.06)
+    return m
+
+
+def poste_jardim():
+    """O poste de ferro do jardim (3 m): a base, a coluna com os anéis, a lanterna acesa e a ponta; a hera no pé."""
+    m = Modelo('poste-jardim', semente=123)
+    m.tubo('ferro', [Vector((0, 0, 0)), Vector((0, 0, 0.3)), Vector((0, 0, 0.36))], [0.2, 0.14, 0.1], lados=8)
+    m.tubo('ferro', [Vector((0, 0, 0.36)), Vector((0, 0, 2.5))], [0.06, 0.045], lados=6)
+    for z in (0.9, 1.8):
+        m.tubo('ferro', [Vector((0, 0, z)), Vector((0, 0, z + 0.06))], [0.08, 0.08], lados=6)
+    m.tubo('ferro', [Vector((0, 0, 2.48)), Vector((0, 0, 2.56))], [0.18, 0.12], lados=6)
+    m.tubo('luz', [Vector((0, 0, 2.56)), Vector((0, 0, 2.9))], [0.12, 0.15], lados=6)
+    for k in range(6):
+        a = k / 6 * math.tau
+        m.tubo('ferro', [Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 2.56)), Vector((math.cos(a) * 0.155, math.sin(a) * 0.155, 2.9))], [0.012, 0.012], lados=3)
+    m.tubo('ferro', [Vector((0, 0, 2.9)), Vector((0, 0, 3.05)), Vector((0, 0, 3.3))], [0.2, 0.08, 0.005], lados=6)
+    for k in range(4):  # a hera no pé
+        m.esfera('folhas', (math.cos(k * 1.6) * 0.1, math.sin(k * 1.6) * 0.1, 0.45 + k * 0.28), 0.1, torto=0.02)
+    return m
+
+
+def meio_fio():
+    """O meio-fio dos caminhos (1 m): a pedra lascada, quase enterrada."""
+    m = Modelo('meio-fio', semente=125)
+    m.caixa('pedra', (0, 0, 0.06), (0.98, 0.2, 0.16), facetas=1, torto=0.01)
+    return m
+
+
+def _g(x, y, z):
+    """Um ponto do jogo (x para a esquerda do corvo, y para cima, z para a frente) no Blender."""
+    return (x, -z, y)
+
+
+def _deitada(m, fam, pts, y, esp):
+    """Uma placa deitada (as asas, a cauda): pts em x z do jogo, na altura y, com a espessura esp."""
+    m.perfil(fam, pts, y - esp / 2, y + esp / 2, giro=(90, 0, 0))
+
+
+def _em_pe(m, fam, pts, x, esp):
+    """Uma placa em pé, de lado (as penas do papo): pts em z y do jogo, no x, com a espessura esp."""
+    m.perfil(fam, [(-z, y) for z, y in pts], -x - esp / 2, -x + esp / 2, giro=(0, 0, 90))
+
+
+def _pena(m, x, z, dx, dz, comp, larg, y, esp=0.007):
+    """Uma pena comprida deitada (das asas, da cauda): da base (x, z) na direção (dx, dz), no plano x z do jogo."""
+    n = math.hypot(dx, dz)
+    dx, dz = dx / n, dz / n
+    nx, nz = -dz, dx
+    pts = [(x + nx * larg * 0.3, z + nz * larg * 0.3), (x + dx * comp * 0.5 + nx * larg * 0.5, z + dz * comp * 0.5 + nz * larg * 0.5),
+           (x + dx * comp, z + dz * comp),
+           (x + dx * comp * 0.5 - nx * larg * 0.5, z + dz * comp * 0.5 - nz * larg * 0.5), (x - nx * larg * 0.3, z - nz * larg * 0.3)]
+    _deitada(m, 'penas', pts, y, esp)
+
+
+# onde gira cada parte (m, no jogo): o jogo liga nas pastas da Gralha (corpo › pescoco › cabeca › bico_baixo; asa_e ›
+# asa_ponta_e; cauda; perna_e) e anima com as contas dela
+PIVOS_CORVO = {
+    'corpo': (0, 0, 0), 'pescoco': (0, 0.02, 0.08), 'cabeca': (0, 0.045, 0.125), 'bico_baixo': (0, 0.036, 0.19),
+    'asa_e': (0.05, 0.035, 0.03), 'asa_ponta_e': (0.245, 0.035, 0.03), 'asa_d': (-0.05, 0.035, 0.03), 'asa_ponta_d': (-0.245, 0.035, 0.03),
+    'cauda': (0, 0.0, -0.12), 'perna_e': (0.025, -0.045, 0.0), 'perna_d': (-0.025, -0.045, 0.0),
+}
+
+
+def corvo():
+    """O corvo do cenário (12/dez): um corvo de verdade, não a Gralha (o bico normal, as penas pretas assentadas, o bico e as pernas pretos também, os olhos
+    amarelos acesos). Uns 0,55 m do bico à cauda e 1 m de asa a asa. Feito de asas abertas (a pose do voo: o jogo fecha
+    as asas e desce as pernas para pousar). Cada parte é um objeto, com a origem no ponto onde gira."""
+    partes = []
+
+    def parte(nome, semente):
+        m = Modelo('corvo-' + nome, semente=semente)
+        partes.append(m)
+        return m
+
+    m = parte('corpo', 61)  # o corpo, em gota: o peito cheio e afinando para a cauda
+    m.tubo('penas', [_g(0, -0.004, -0.14), _g(0, 0.0, -0.08), _g(0, 0.008, -0.01), _g(0, 0.012, 0.05), _g(0, 0.022, 0.095)],
+           [0.026, 0.05, 0.062, 0.056, 0.04], lados=6, torto=0.004)
+    for x in (-0.03, 0.03):  # as penas do flanco, por cima das coxas
+        _em_pe(m, 'penas', [(0.03, -0.01), (-0.07, -0.025), (-0.11, -0.04), (0.0, -0.05)], x * 1.6, 0.006)
+
+    m = parte('pescoco', 62)  # o pescoço curto, com o papo de penas compridas (a "barba" do corvo)
+    m.tubo('penas', [_g(0, 0.012, 0.06), _g(0, 0.03, 0.1), _g(0, 0.042, 0.128)], [0.048, 0.04, 0.032], lados=6, torto=0.003)
+    for x, z in ((-0.012, 0.11), (0.0, 0.118), (0.012, 0.11)):
+        _em_pe(m, 'penas', [(z, 0.02), (z + 0.012, -0.002), (z - 0.028, -0.03), (z - 0.012, 0.0)], x, 0.006)
+
+    m = parte('cabeca', 63)  # a cabeça, o bico de cima (o normal, de corvo) e os olhos
+    m.tubo('penas', [_g(0, 0.045, 0.105), _g(0, 0.052, 0.135), _g(0, 0.054, 0.163), _g(0, 0.048, 0.19)], [0.03, 0.04, 0.037, 0.022], lados=6, torto=0.003)
+    m.tubo('penas', [_g(0, 0.048, 0.185), _g(0, 0.046, 0.225), _g(0, 0.038, 0.258), _g(0, 0.029, 0.27)], [0.017, 0.011, 0.005, 0.001], lados=4, fase=math.pi / 4)
+    for s in (-1, 1):
+        m.caixa('luz', _g(s * 0.032, 0.06, 0.165), (0.008, 0.014, 0.012), chanfro=0)
+
+    m = parte('bico_baixo', 64)
+    m.tubo('penas', [_g(0, 0.036, 0.186), _g(0, 0.034, 0.225), _g(0, 0.031, 0.255)], [0.012, 0.008, 0.001], lados=3)
+
+    for s, l in ((1, 'e'), (-1, 'd')):
+        m = parte('asa_' + l, 65 if s > 0 else 66)  # o braço: a beirada da frente, as cobertas e as penas de trás em dentes
+        m.tubo('penas', [_g(s * 0.04, 0.037, 0.048), _g(s * 0.25, 0.037, 0.042)], [0.012, 0.009], lados=4)
+        pts = [(0.04, 0.055), (0.12, 0.06), (0.25, 0.045), (0.25, -0.075), (0.23, -0.11), (0.21, -0.085), (0.19, -0.125),
+               (0.17, -0.09), (0.15, -0.13), (0.13, -0.09), (0.11, -0.125), (0.09, -0.085), (0.07, -0.11), (0.04, -0.06)]
+        _deitada(m, 'penas', [(s * x, z) for x, z in pts], 0.035, 0.01)
+        pts = [(0.05, 0.058), (0.25, 0.047), (0.25, -0.02), (0.22, -0.042), (0.18, -0.02), (0.14, -0.046), (0.1, -0.02), (0.06, -0.04)]
+        _deitada(m, 'penas', [(s * x, z) for x, z in pts], 0.043, 0.007)
+
+        m = parte('asa_ponta_' + l, 67 if s > 0 else 68)  # a mão e as seis penas da ponta, abertas em leque (os "dedos")
+        m.tubo('penas', [_g(s * 0.245, 0.037, 0.045), _g(s * 0.35, 0.035, 0.028)], [0.009, 0.006], lados=4)
+        pts = [(0.245, 0.047), (0.33, 0.04), (0.36, 0.02), (0.34, -0.04), (0.3, -0.07), (0.245, -0.08)]
+        _deitada(m, 'penas', [(s * x, z) for x, z in pts], 0.035, 0.009)
+        for i, (a, comp) in enumerate(zip((0.12, 0.0, -0.13, -0.27, -0.42, -0.58), (0.15, 0.17, 0.17, 0.16, 0.14, 0.12))):
+            _pena(m, s * (0.345 - 0.009 * i), 0.025 - 0.017 * i, s * math.cos(a), math.sin(a), comp, 0.032, 0.034 + 0.002 * (i % 2))
+
+    m = parte('cauda', 69)  # a cauda em leque, a do meio mais comprida; as cobertas por cima
+    for i, b in enumerate((-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3)):
+        _pena(m, b * 0.08, -0.105, math.sin(b), -math.cos(b), 0.19 - abs(b) * 0.1, 0.036, -0.004 + 0.0015 * (i % 2))
+    _deitada(m, 'penas', [(-0.03, -0.09), (0.03, -0.09), (0.042, -0.16), (0.0, -0.18), (-0.042, -0.16)], 0.004, 0.006)
+
+    for s, l in ((1, 'e'), (-1, 'd')):
+        m = parte('perna_' + l, 70 if s > 0 else 71)  # a coxa de penas, a perna fina e os dedos (feitos para o pouso)
+        x = s * 0.025
+        m.tubo('penas', [_g(x, -0.035, 0.01), _g(x, -0.05, -0.02)], [0.018, 0.012], lados=5)
+        m.tubo('penas', [_g(x, -0.05, -0.02), _g(x, -0.055, -0.075)], [0.0055, 0.0045], lados=3)
+        pe = Vector(_g(x, -0.056, -0.075))
+        # pousado, a perna gira 1,6 rad com o corpo erguido: o dedo que aqui aponta para baixo fica para a frente
+        for dx in (-0.35, 0.0, 0.35):
+            d = Vector(_g(math.sin(dx) * 0.4, -0.997, -0.13)).normalized()
+            m.tubo('penas', [pe, pe + d * 0.045], [0.0045, 0.0015], lados=3)
+        m.tubo('penas', [pe, pe + Vector(_g(0, 1.0, -0.4)).normalized() * 0.03], [0.004, 0.0015], lados=3)
+    return partes
+
+
+def s_ok(x, sx):
+    return x * sx > 0.001
+
+
+def fotografar(obs, pasta):
+    """As fotos de conferência: cada objeto de três lados e o grupo, com a textura do atlas como sai."""
+    cena = bpy.context.scene
+    cena.render.engine = 'BLENDER_WORKBENCH'
+    cena.display.shading.light = 'STUDIO'
+    cena.display.shading.color_type = 'TEXTURE'
+    cena.display.shading.show_cavity = False
+    cena.render.resolution_x, cena.render.resolution_y = 1200, 700
+    cena.render.film_transparent = False
+    mundo = cena.world or bpy.data.worlds.new('mundo')
+    cena.world = mundo
+    cena.display.shading.background_type = 'VIEWPORT'
+    cena.display.shading.background_color = (0.05, 0.05, 0.08)
+    cam_dados = bpy.data.cameras.new('cam')
+    cam_dados.lens = 50
+    cam = bpy.data.objects.new('cam', cam_dados)
+    cena.collection.objects.link(cam)
+    cena.camera = cam
+
+    def foto(alvo, dist, alto, angulo, nome):
+        alvo = Vector(alvo)
+        cam.location = alvo + Vector((math.sin(angulo) * dist, -math.cos(angulo) * dist, alto))
+        cam.rotation_euler = (alvo - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cena.render.filepath = os.path.join(pasta, nome)
+        bpy.ops.render.render(write_still=True)
+
+    # o grupo: lado a lado, cada um na largura dele
+    x = 0.0
+    for ob in obs:
+        xs = [v.co.x for v in ob.data.vertices]
+        ob.location.x = x - min(xs)
+        x += max(xs) - min(xs) + 0.35
+    alto = max(v.co.z for ob in obs for v in ob.data.vertices)
+    foto((x / 2, 0, alto * 0.45), max(x, alto) * 1.25 + 1, alto * 0.35, 0.25, 'grupo.png')
+    for ob in obs:
+        for o in obs:
+            o.hide_render = o is not ob  # só ele na foto
+        alto = max(v.co.z for v in ob.data.vertices)
+        meio = ob.location.x + sum(v.co.x for v in ob.data.vertices) / len(ob.data.vertices)
+        for i, ang in enumerate((0.5, 2.4, -1.6)):
+            foto((meio, 0, alto * 0.5), alto * 2.4 + 0.8, alto * 0.3, ang, f'{ob.name}-{i}.png')
+        ob.location.x = 0
+
+
+TODOS = (lapide_reta, lapide_arredondada, lapide_quebrada, lapide_bruta, lapide_corvo, lapide_cordeiro,
+         cruz, cruz_celtica, cruz_caida, cruz_madeira, pilar, pilar_lampiao, grade, portao, mausoleu, mausoleu_pequeno, anjo, capela, igreja, vitral, vitral_quebrado,
+         banco_igreja, tumulo, tumulo_tampa, crucifixo, estandarte, arandela, tapete, velas_chao, entulho_pedra,
+         arbusto, arbusto_pequeno, arbusto_flores, roseira, canteiro, cerca_viva, cerca_viva_arco, cerca_viva_canto,
+         cerca_viva_quebrada, cerca_viva_pilar, chafariz, estatua_encapuzada, estatua_santa, banco_jardim, bebedouro, arco_rosas,
+         poste_jardim, meio_fio,
+         arvore_seca, arvore_grande, toco, pinheiro, cova_aberta, monte_terra, caixao, pa, picareta)
+
+
+def principal():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(SAIDA, exist_ok=True)
+    mat = atlas(os.path.join(SAIDA, 'atlas.png'))
+    obs = [f().objeto(mat) for f in TODOS]
+    for ob in obs:
+        caminho = os.path.join(SAIDA, ob.name + '.glb')
+        exportar(ob, caminho)
+        print(f'{ob.name}: {triangulos(ob)} triângulos, {os.path.getsize(caminho) / 1024:.1f} KB')
+    obs.append(gravar_corvo(mat))
+    # as fotos: todas, ou só as dos nomes dados depois da pasta (os outros não saem na foto)
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    if args:
+        os.makedirs(args[0], exist_ok=True)
+        so = [ob for ob in obs if not args[1:] or ob.name in args[1:]]
+        for ob in bpy.context.scene.objects:
+            ob.hide_render = ob not in so
+        fotografar(so, args[0])
+
+
+def gravar_corvo(mat):
+    """O corvo: as partes num .glb só, cada uma com a origem no ponto onde gira (o jogo lê o pivô do nó). Devolve uma
+    cópia de todas juntas, para a foto."""
+    partes = [m.objeto(mat) for m in corvo()]
+    for ob in partes:
+        p = Vector(_g(*PIVOS_CORVO[ob.name[len('corvo-'):]]))
+        ob.data.transform(Matrix.Translation(-p))
+        ob.location = p
+    caminho = os.path.join(SAIDA, 'corvo.glb')
+    exportar(partes, caminho)
+    print(f'corvo: {sum(triangulos(ob) for ob in partes)} triângulos em {len(partes)} partes, {os.path.getsize(caminho) / 1024:.1f} KB')
+    bm = bmesh.new()
+    for ob in partes:
+        copia = ob.data.copy()
+        copia.transform(ob.matrix_world)
+        bm.from_mesh(copia)
+        bpy.data.meshes.remove(copia)
+        ob.hide_render = True
+    malha = bpy.data.meshes.new('corvo')
+    bm.to_mesh(malha)
+    bm.free()
+    malha.materials.append(mat[0])
+    malha.materials.append(mat[1])
+    junto = bpy.data.objects.new('corvo', malha)
+    bpy.context.scene.collection.objects.link(junto)
+    return junto
+
+
+principal()

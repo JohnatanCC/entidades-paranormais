@@ -8,17 +8,21 @@
 // O botão Medir passa por vistas fixas e pelas combinações da névoa e dá a tabela (dev/prototipo/Medicao.tsx): é o
 // teste do celular, que começa com a câmera solta (o toque gira e aproxima; o Matheus pede teclado).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Go } from '../App'
-import { aplicarNevoa, DIR_LUA, NEVOAS, novoAr, type Camadas, type Nevoa } from '../dev/prototipo/ar'
+import { aplicarNevoa, DIA, DIR_LUA, NEVOAS, novoAr, type Camadas, type Nevoa } from '../dev/prototipo/ar'
 import { montarNevoa } from '../dev/prototipo/nevoa'
 import { Passeio, type Tela } from '../dev/prototipo/Passeio'
 import { Hud, type EstadoHud } from '../game/hud/Hud'
 import { Medicao, type Resultado } from '../dev/prototipo/Medicao'
-import { altura, animarLampadas, montarCemiterio } from '../dev/prototipo/cemiterio'
+import { altura, animarLampadas, montarCemiterio, piso } from '../dev/prototipo/cemiterio'
+import { carregarLowpoly, nomesLowpoly } from '../dev/prototipo/lowpoly'
 import { montarGrama } from '../dev/prototipo/grama'
+import { montarGalhos } from '../dev/prototipo/galhos'
+import { montarCorvos } from '../dev/prototipo/corvos'
+import { assarSombra, LADO_SOMBRA } from '../dev/prototipo/sombra'
 import { descartarCeuProto, novoCeuProto } from '../dev/prototipo/ceu'
 import { Desempenho } from '../game/Desempenho'
 import { GanchosDaTela } from '../dev/GanchosDaTela'
@@ -27,24 +31,37 @@ import { setSettings, useSettings } from '../settings/settings'
 
 type Medir = { onPasso: (t: string) => void; onFim: (r: Resultado[], info: string) => void }
 
-function Cena({ nevoa, camadas, nuvens, tela, medir }: { nevoa: Nevoa; camadas: Camadas; nuvens: number; tela: Tela | null; medir: Medir | null }) {
-  const { ar, cemiterio, grama, ceu, lua, ares } = useMemo(() => {
+type Estilo = 'blocos' | 'lowpoly'
+
+function Cena({ nevoa, camadas, nuvens, tela, medir, estilo, dia }: { nevoa: Nevoa; camadas: Camadas; nuvens: number; tela: Tela | null; medir: Medir | null; estilo: Estilo; dia: boolean }) {
+  const gl = useThree((s) => s.gl)
+  const { ar, cemiterio, grama, galhos, corvos, ceu, lua, ares, sombra } = useMemo(() => {
     const ar = novoAr()
     const ceu = novoCeuProto(ar.u.uVento.value as THREE.Vector2) // o céu do protótipo: a lua com volume, o halo, as nuvens (dev/prototipo/ceu.ts)
-    ceu.zenite.set('#030817')
-    // a lua: a única luz do three.js na cena, branca e com força π (ar.ts: o que ela dá é a sombra, de 0 a 1)
+    // a lua: a única luz do three.js na cena, branca e com força π (os materiais pintados não usam: a sombra é a de sombra.ts)
     const lua = new THREE.DirectionalLight('#ffffff', Math.PI)
     lua.position.copy(DIR_LUA).multiplyScalar(80)
-    const cemiterio = montarCemiterio(ar), grama = montarGrama(ar, cemiterio.ehGrama, altura)
+    const cemiterio = montarCemiterio(ar, estilo), grama = montarGrama(ar, cemiterio.ehGrama, altura)
     ar.grama = grama.malha
-    return { ar, cemiterio, grama, ceu, lua, ares: montarNevoa(ar) }
-  }, [])
-  useEffect(() => () => { cemiterio.descartar(); grama.descartar(); ares.descartar(); descartarCeuProto(ceu); (ar.u.tRuido.value as THREE.Texture).dispose() }, [ar, cemiterio, grama, ares, ceu])
+    // os raminhos que balançam nos pinheiros e nas sebes: só nos do Blender (os andares da copa são os dele)
+    const galhos = estilo === 'lowpoly' ? montarGalhos(ar, cemiterio.pinheiros, cemiterio.sebes) : null
+    // os corvos pousados e os do céu (dev/prototipo/corvos.ts): o modelo é o do Blender
+    const corvos = estilo === 'lowpoly' ? montarCorvos(ar, cemiterio, piso) : null
+    // a sombra da lua, tirada uma vez (dev/prototipo/sombra.ts): o cemitério não se mexe
+    const sombra = assarSombra(gl, ar, cemiterio.grupo, DIR_LUA, nivelAtual() === 'baixo' ? LADO_SOMBRA.baixo : LADO_SOMBRA.outros)
+    return { ar, cemiterio, grama, galhos, corvos, ceu, lua, ares: montarNevoa(ar), sombra }
+  }, [estilo, gl])
+  useEffect(() => () => { cemiterio.descartar(); grama.descartar(); galhos?.descartar(); corvos?.descartar(); ares.descartar(); sombra.descartar(); descartarCeuProto(ceu); (ar.u.tRuido.value as THREE.Texture).dispose() }, [ar, cemiterio, grama, galhos, corvos, ares, ceu, sombra])
   // o clima e as camadas: o horizonte do céu acompanha a cor da névoa
-  useEffect(() => { aplicarNevoa(ar, nevoa, camadas); ceu.horizonte.copy(NEVOAS[nevoa].nevoa) }, [ar, ceu, nevoa, camadas])
+  useEffect(() => {
+    aplicarNevoa(ar, nevoa, camadas, dia)
+    ceu.horizonte.copy(dia ? DIA.nevoa : NEVOAS[nevoa].nevoa); ceu.zenite.set(dia ? DIA.zenite : '#030817')
+    ceu.u.uEstrelas.value = dia ? 0 : 1; ceu.u.uForcaLua.value = dia ? 0 : 1.6 // de dia, sem estrelas e sem o disco da lua
+  }, [ar, ceu, nevoa, camadas, dia])
   useEffect(() => { ceu.u.uNuvens.value = nuvens }, [ceu, nuvens])
-  useFrame((s) => {
+  useFrame((s, dt) => {
     const t = s.clock.elapsedTime
+    corvos?.passo(dt)
     ar.u.uT.value = t; ceu.u.uT.value = t
     animarLampadas(ar, t)
     grama.atualizar(s.camera.position) // refaz a grade só quando a câmera anda 2 m
@@ -56,8 +73,10 @@ function Cena({ nevoa, camadas, nuvens, tela, medir }: { nevoa: Nevoa; camadas: 
       <primitive object={ceu.malha} />
       <primitive object={ares.grupo} />
       <primitive object={grama.malha} />
+      {galhos && <primitive object={galhos.malha} />}
+      {corvos && <primitive object={corvos.grupo} />}
       {medir && <Medicao ar={ar} nevoa={nevoa} camadas={camadas} onPasso={medir.onPasso} onFim={medir.onFim} />}
-      {tela && <Passeio ar={ar} caixas={cemiterio.caixas} terreno={altura} pular={[cemiterio.grupo, ceu.malha, ares.grupo, lua, grama.malha]} tela={tela} />}
+      {tela && <Passeio ar={ar} caixas={cemiterio.caixas} terreno={piso} corvos={corvos} pular={[cemiterio.grupo, ceu.malha, ares.grupo, lua, grama.malha, ...(galhos ? [galhos.malha] : []), ...(corvos ? [corvos.grupo] : [])]} tela={tela} />}
     </>
   )
 }
@@ -66,8 +85,15 @@ export function Prototipo({ go }: { go: Go }) {
   const definicao = useDefinicao()
   const qualidade = useSettings().qualidade
   const [medida, setMedida] = useState('')
-  const [nevoa, setNevoa] = useState<Nevoa>('densa')
+  const [nevoa, setNevoa] = useState<Nevoa>('noite') // o padrão (12/dez, a pedido): a noite clara
+  const [dia, setDia] = useState(false) // de dia (13/dez): para ver as sombras
   const [nuvens, setNuvens] = useState(0.6) // quanto do céu as nuvens cobrem (0..1)
+  // os objetos: os do Blockbench ou os low poly do Blender (o teste do estilo, dev/prototipo/lowpoly.ts); carrega antes de trocar
+  // o padrão (12/dez, a pedido): os objetos do Blender; a cena espera os arquivos deles carregarem
+  const [estilo, setEstilo] = useState<Estilo>('lowpoly')
+  const [carregado, setCarregado] = useState(false)
+  useEffect(() => { let vivo = true; carregarLowpoly().then(() => vivo && setCarregado(true)); return () => { vivo = false } }, [])
+  const trocarEstilo = (e: Estilo) => { if (e === 'blocos') setEstilo(e); else carregarLowpoly().then(() => setEstilo(e)) }
   // o Matheus andando (a câmera do jogo) ou a câmera solta, de longe; no celular começa solta (o Matheus pede teclado)
   const [andar, setAndar] = useState(() => !window.matchMedia('(pointer: coarse)').matches)
   const [medindo, setMedindo] = useState(false)
@@ -98,7 +124,7 @@ export function Prototipo({ go }: { go: Go }) {
       </header>
       <div className="vista prototipo">
         <Canvas camera={{ position: [0, 9, 50], fov: 50, near: 0.1, far: 400 }} {...canvasDoNivel(definicao)}>
-          <Cena nevoa={nevoa} camadas={camadas} nuvens={nuvens} tela={andar && !medindo ? tela : null} medir={medindo ? medir : null} />
+          {(estilo === 'blocos' || carregado) && <Cena nevoa={nevoa} camadas={camadas} nuvens={nuvens} tela={andar && !medindo ? tela : null} medir={medindo ? medir : null} estilo={estilo} dia={dia} />}
           <Desempenho onTexto={setMedida} />
           {!andar && <GanchosDaTela />}
           {!andar && !medindo && <OrbitControls makeDefault target={[0, 1, -8]} maxPolarAngle={1.5} minDistance={2} maxDistance={80} />}
@@ -122,11 +148,19 @@ export function Prototipo({ go }: { go: Go }) {
           </select>
         </section>
         <section>
+          <b>Os objetos</b>
+          <select className="escolha" value={estilo} onChange={(ev) => trocarEstilo(ev.target.value as Estilo)}>
+            <option value="blocos">Blocos (Blockbench)</option>
+            <option value="lowpoly" disabled={!nomesLowpoly().length}>Low poly (Blender): {nomesLowpoly().length} objetos</option>
+          </select>
+        </section>
+        <section>
           <b>A câmera</b>
           <button className="bt" onClick={() => setAndar(!andar)}>{andar ? 'Ver de longe' : 'Andar com o Matheus'}</button>
         </section>
         <section>
           <b>A névoa</b>
+          <button className="bt" onClick={() => setDia(!dia)}>{dia ? 'Ver de noite' : 'Ver de dia'}</button>
           <select className="escolha" value={nevoa} onChange={(ev) => setNevoa(ev.target.value as Nevoa)}>
             {Object.entries(NEVOAS).map(([k, n]) => <option key={k} value={k}>{n.nome}</option>)}
           </select>

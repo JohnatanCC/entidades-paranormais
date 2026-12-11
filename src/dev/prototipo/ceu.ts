@@ -97,7 +97,7 @@ void main() {
     tom = floor(tom * 6.0 + 0.5) / 6.0; // seis tons, como pintada
     // o lado escuro não é uma mancha: deixa ver o céu de trás (senão a lua parece recortada, na frente de tudo)
     vec3 lua = mix(cor, vec3(0.9, 0.92, 0.98) * min(uForcaLua, 1.0), tom); // não passa do branco: os tons aparecem
-    cor = mix(cor, lua, exp(-nuvem * 3.0)); // a nuvem passa na frente: a lua some no miolo dela
+    cor = mix(cor, lua, exp(-nuvem * 3.0) * min(uForcaLua, 1.0)); // a nuvem passa na frente: a lua some no miolo dela (e de dia, sem força)
   }
 
   // as nuvens por cima: azuis, acesas pela lua (mais claras perto dela, no escuro longe dela), o miolo um pouco mais
