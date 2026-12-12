@@ -11,6 +11,7 @@
 // e casaco_tras: as da frente seguem as coxas e a de trás abre quando ele corre (animacao.ts).
 import * as THREE from 'three'
 import { arquivoModelo, caixaDaPasta, montarBB, vestir } from '../../render/bbmodel'
+import { ehPele, montarPele, type ModeloPele } from '../../render/pele'
 import { animarAgente } from './animacao'
 import { novaAnimArma, type AnimArma, type Arma } from './arma'
 import type { Lamparina } from './lamparina'
@@ -67,14 +68,15 @@ export interface Agente {
 const DEDOS = ['indicador', 'medio', 'anelar', 'minimo']
 
 /** Quem tem o esqueleto do agente: o Matheus e os aliados (cada um com o seu modelo). */
-export type ModeloAgente = 'agente' | 'lara' | 'nicolas' | 'victor' | 'leonardo'
+export type ModeloAgente = 'agente' | 'lara' | 'nicolas' | 'victor' | 'leonardo' | ModeloPele
 
 export function montarAgente(modelo: ModeloAgente = 'agente'): Agente {
-  const montado = montarBB(arquivoModelo(modelo), { pele: true }), { pastas, blocos } = montado
+  // o do Blockbench (os blocos) ou o do Blender (a malha com pesos: render/pele.ts, em teste); as juntas são as mesmas
+  const montado = ehPele(modelo) ? montarPele(modelo) : montarBB(arquivoModelo(modelo), { pele: true }), { pastas, blocos } = montado
   const parte = (nome: string): THREE.Group => {
     const o = pastas.get(nome)
     if (o) return o
-    console.warn(`modelos/${modelo}.bbmodel: falta a pasta "${nome}" (a parte não vai animar)`)
+    console.warn(`o modelo ${modelo}: falta a pasta "${nome}" (a parte não vai animar)`)
     const g = new THREE.Group(); g.name = nome; return g
   }
   const root = new THREE.Group(); root.name = 'agente'

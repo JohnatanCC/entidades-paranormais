@@ -15,6 +15,7 @@ import { aplicarCorte } from './corte'
 import { aplicarContorno } from './contorno'
 import { aplicarBrilho } from './brilho'
 import { aplicarLuzObjeto } from './assada'
+import type { Pele } from './pele'
 
 export const UNIDADE = 1 / 32 // metros por unidade do Blockbench
 
@@ -87,7 +88,8 @@ function textura(src: string) {
  * inflar (unidades) engorda todos os blocos: é a "casca" do contorno de seleção do editor (sem textura nem luz).
  * corte: o material obedece o corte das paredes do editor (as portas e janelas, que ficam na parede).
  */
-export interface MontadoBB { raiz: THREE.Group; pastas: Map<string, THREE.Group>; blocos: Map<string, THREE.Object3D>; material: THREE.Material; luz: THREE.Material }
+/** pele: o personagem que já vem numa malha com pesos (render/pele.ts), no lugar dos blocos soltos nas pastas. */
+export interface MontadoBB { raiz: THREE.Group; pastas: Map<string, THREE.Group>; blocos: Map<string, THREE.Object3D>; material: THREE.Material; luz: THREE.Material; pele?: Pele }
 export function montarBB(bb: BBModel, opc: { inflar?: number; corte?: boolean; pele?: boolean; translucido?: boolean } = {}): MontadoBB {
   const tex = bb.textures[0], mapa = tex && !opc.inflar ? textura(tex.source) : undefined
   const W = tex?.uv_width ?? bb.resolution.width, H = tex?.uv_height ?? bb.resolution.height
@@ -233,6 +235,19 @@ export function vestir(corpo: THREE.Object3D, m: MontadoBB, ossoDe: Record<strin
       geo.dispose(); delete g.userData[k]
     }
   })
+  if (m.pele) {
+    // a malha que já vem com pesos: vai para onde o corpo está agora e os índices passam a apontar para os ossos daqui
+    const { geo, ossos: nomes, ref, inversa } = m.pele
+    const c = geo.clone().applyMatrix4(_mt.multiplyMatrices(inv, m.pastas.get(ref)!.matrixWorld).multiply(inversa))
+    const aqui = nomes.map((n) => {
+      const osso = ossoDe[n] ?? m.pastas.get(n)!
+      if (!indice.has(osso)) { indice.set(osso, ossos.length); ossos.push(osso) }
+      return indice.get(osso)!
+    })
+    const si = c.attributes.skinIndex.array as Uint16Array
+    for (let i = 0; i < si.length; i++) si[i] = aqui[si[i]]
+    partes.geo.push(c)
+  }
   const esqueleto = new THREE.Skeleton(ossos as THREE.Bone[])
   const malhas: THREE.SkinnedMesh[] = []
   for (const [k, mat, nome] of [['geo', m.material, '#corpo'], ['geoLuz', m.luz, '#luz']] as const) {

@@ -105,6 +105,64 @@ ser **fácil de animar** (nada de peça que atravessa a outra quando a junta dob
 - **A pintura** de cada peça nova nasceu da projeção da pintura do bloco antigo (os botões, as costuras e o rosto
   ficaram no lugar): nos degraus entre os trechos ela é aproximada e pede retoque à mão.
 
+## O Matheus refinado no Blender (13/dez, em teste)
+
+O teste de deixar os personagens low poly, no estilo da folha de referência do Matheus (facetado, pontiagudo), **refinando o
+modelo que já existe** em vez de fazer outro. Ainda fora do jogo: só o script e as fotos.
+- **O que não deu certo (13/dez):** montar o Matheus em cima de um corpo pronto da internet. A base é realista e puxava
+  para proporção de gente de verdade; o rosto e o cabelo por script não chegavam no desenho; e recomeçava o que já
+  funciona (o esqueleto, as animações, as expressões). O script e a base saíram.
+- **O caminho:** `tools/blender/agente.py` lê o `modelos/agente.bbmodel` e monta no Blender o modelo como ele é (os
+  blocos, a textura em pixel, as juntas como grupos de vértices), e refina por cima sem mexer no esqueleto nem nas
+  proporções. As fotos saem com o atual e o refinado lado a lado.
+- **Feito, para ele julgar o estilo:** a cabeça e o cabelo. A cabeça facetada no lugar dos blocos, mais comprida e
+  madura (o queixo desce um pouco), com o rosto em relevo: o osso da testa, as órbitas, as maçãs, o nariz que sai do rosto,
+  os lábios e o queixo. Os olhos, as íris, as sobrancelhas e a boca são as mesmas peças, no mesmo lugar (o plano
+  z = 3,15), e ficam fundos porque o rosto em volta sai mais: as expressões servem sem mexer. A frente do rosto leva a
+  pintura dos blocos que saíram, projetada de frente (a barba por fazer, a boca pintada, as sombras); o resto, as cores
+  tiradas da textura. O cabelo é um casco escuro com mechas grossas por cima (folhas com a quina no meio, que alargam e
+  terminam em ponta), no estilo que ele pediu (o do Life is Strange, mais cartoon; pontas finas não): a franja que nasce
+  na risca e atravessa a testa, o alto bagunçado, os lados por cima da orelha, e atrás duas camadas, a da nuca solta até a
+  gola. As mechas da franja e da nuca ficam nas mesmas juntas que balançam.
+- **O corpo (feito, para ele julgar):** os mesmos blocos, com a textura deles, só mudam de largura ao longo da altura (a
+  tabela `AFINA` do script, por junta): os braços e as pernas afinam para a ponta, o ombro arredonda em cima, a cintura
+  estreita (o tronco em V) e a bota fica mais larga que a canela. Os blocos do corpo já eram oitavados (as caixas _a, _b,
+  _c), então não precisou chanfrar.
+- **Falta:** ele aprovar; a pintura dos
+  lados da cabeça e do cabelo (hoje uma cor lisa); e o jogo ler o modelo refinado (ele lê o
+  `.bbmodel`; o refinado sai do Blender em glTF, o que pede um leitor novo só para esses personagens).
+
+## O Matheus gerado por IA (13/dez, guardado)
+
+**Parado por decisão dele (11/dez): fica guardado como está, sem mexer mais por enquanto.** O que existe funciona no Ver
+modelos; os dedos e as mechas do cabelo não foram feitos.
+
+O refinado em blocos ainda não era o que ele imaginava; o teste agora é gerar o modelo por IA a partir do conceito.
+- **A imagem:** o conceito limpo por um gerador de imagem (sem armas, lamparina, mochila nem alças; mais maduro; em pose
+  A, com luz neutra), guardada em `modelos/testes/matheus-frente.webp`.
+- **A malha:** o Meshy fez a melhor prévia (com textura e até animado), mas só deixa baixar no plano pago. A de graça
+  veio do Hunyuan3D-2 (a demonstração no Hugging Face, pela API dela): `modelos/testes/matheus-hunyuan.glb`, 278 mil
+  triângulos, sem cor, tudo junto. A licença do Hunyuan é da Tencent e restringe alguns territórios: conferir antes de
+  publicar.
+- **O que o script faz** (`tools/blender/matheus_ia.py`): alisa a malha (ela vem em degraus), reduz para uns 5 mil triângulos, igual dos dois lados, e junta os que ficam no mesmo plano (o facetado vem daí), põe em
+  1,75 m, pinta projetando a imagem de frente (cada parte tem a cor dela; quem olha para a frente puxa para a pintura da
+  imagem) e separa em cabelo, cabeça, mãos, camisa, cinto, calça e botas, pela cor e pelo lugar no corpo. Sai
+  `modelos/testes/matheus-lowpoly.glb`, com a cor nos vértices.
+- **Sem normal map**, por enquanto: o estilo é facetado e isso vem da malha; o mapa alisaria as facetas e pesa no celular.
+- **O esqueleto** (o mesmo script): as juntas do `agente.bbmodel`, com os mesmos nomes (raiz, quadril, tronco, pescoco,
+  cabeca, braco/antebraco/mao, coxa/canela/pe, _e e _d), medidas na malha; os pesos pela distância a cada osso, alisados
+  pela malha; os braços e as pernas saem da pose A para a pose do jogo (retos para baixo). Uma pose de teste (o braço
+  erguido, o joelho dobrado, a cabeça virada) dobra sem rasgar; a axila ainda faz uma ponta.
+- **O rosto:** a pele fica lisa e as peças que o jogo mexe vão por cima, cada uma na junta dela (olho_e/d com a íris,
+  sobrancelha_e/d, boca): plaquinhas viradas para a frente, encostadas na pele.
+- **No jogo** (`src/render/pele.ts`): o jogo lê o .glb e usa só o nome, o pai e o lugar de cada junta; monta os mesmos
+  grupos de um .bbmodel, e a animação do agente serve como está (parado, andar, correr, a arma na mão). A malha entra com
+  os pesos de verdade pelo `vestir`. Por enquanto só no **Ver modelos**: "Matheus (teste da IA)"; o Matheus do jogo
+  continua o dos blocos. O arquivo é baixado só quando escolhem.
+- **Falta:** os dedos (as juntas existem, mas a mão é uma peça só e não fecha na arma), as mechas do cabelo que
+  balançam, a lamparina e a mochila nele, a cor virar textura, as costas (inventadas pela ferramenta, só a frente foi
+  enviada) e tirar o .glb de modelos/testes/ quando ele for aprovado.
+
 ## A Lara (11/nov)
 
 `modelos/lara.bbmodel`: a batedora da C.R.O.S., a que vai na frente para ver o caminho (corajosa, rápida, um pouco
@@ -293,7 +351,8 @@ uma referência do desenvolvedor; os traços, não a pessoa da foto):
 ## Os fantasmas
 
 - `modelos/fantasmas/<nome>.bbmodel`, com 64 px por metro (o rosto com 128), como os personagens. A primeira: a Mãe
-  (`mae.bbmodel`, nasceu de um gerador em 10/nov, para detalhar à mão).
+  (`mae.bbmodel`, nasceu de um gerador em 10/nov, para detalhar à mão; refeita por outro em 10/dez: pálida, de luto, a
+  boca que rasga, `docs/mae-perseguidora.md`).
 - As juntas pelos mesmos nomes do Matheus (quadril, tronco, pescoco, cabeca, braco/antebraco/mao, os dedos, coxa/canela/pe).
   A Mãe tem mais algumas: o `peito` dentro do `tronco` (a coluna dobra em dois lugares) e as clavículas `ombro_d` e
   `ombro_e` (os braços saem delas: o ombro sobe quando o braço passa da altura dele). O rosto também é feito de pastas

@@ -15,6 +15,7 @@ import { animarAgente } from '../game/player/animacao'
 import { ARMAS, pegarArma, type Arma } from '../game/player/arma'
 import type { PoseMao } from '../game/player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from '../game/player/modelo'
+import { carregarPele, ehPele, peleCarregada } from '../render/pele'
 import { fazerGesto, gestosDe, type Gesto } from '../game/player/parado'
 import { tranco } from '../game/player/dano'
 import { gatilho } from '../game/weapons/tiro'
@@ -89,7 +90,7 @@ type Camera = 'corpo' | 'rosto' | 'maos' | 'pes' | 'costas'
 type Luz = 'estudio' | 'jogo'
 
 // os humanos com o esqueleto do agente (o mesmo painel): o id é o nome do arquivo em modelos/
-const HUMANOS: [ModeloAgente, string][] = [['agente', 'Matheus Moura'], ['lara', 'Lara'], ['nicolas', 'Nicolas'], ['victor', 'Victor'], ['leonardo', 'Leonardo']]
+const HUMANOS: [ModeloAgente, string][] = [['agente', 'Matheus Moura'], ['lara', 'Lara'], ['nicolas', 'Nicolas'], ['victor', 'Victor'], ['leonardo', 'Leonardo'], ['matheus-novo', 'Matheus (teste da IA)']]
 const AGENTE_ID = 'agente'
 const ARMA = 'arma:' // o id de uma arma no seletor: arma:pistola
 const MAE = 'fantasma:mae'
@@ -180,11 +181,14 @@ export function VerModelos({ go }: { go: Go }) {
   const muda = (p: Partial<Escolhas>) => setE((v) => ({ ...v, ...p }))
   const humano = HUMANOS.find(([id]) => id === e.qual), agente = !!humano, arma = e.qual.startsWith(ARMA) ? e.qual.slice(ARMA.length) : null, mae = e.qual === MAE
   const demonio = DEMONIOS[e.qual] ?? ESPECTRAIS[e.qual]
+  // o modelo do Blender é baixado quando escolhem (render/pele.ts): a cena dele só entra depois
+  const [, chegou] = useState(0), falta = ehPele(e.qual) && !peleCarregada(e.qual)
+  useEffect(() => { if (ehPele(e.qual) && !peleCarregada(e.qual)) void carregarPele(e.qual).then(() => chegou((n) => n + 1)) }, [e.qual])
   return (
     <div className="vermodelo">
       <header className="topo">
         <span className="titulo">Ver modelos</span>
-        <span className="nome">{humano ? `${humano[1]} · modelos/${e.qual}.bbmodel` : mae ? 'A Mãe · modelos/fantasmas/mae.bbmodel' : e.qual === MESTRE ? 'O Mestre · modelos/fantasmas/mestre.bbmodel' : e.qual === GRALHA ? 'A Gralha · modelos/fantasmas/gralha.bbmodel' : demonio ? `${demonio.nome} · modelos/${demonio.arquivo}.bbmodel` : arma ? `${ARMAS.find(([k]) => k === arma)?.[1]} · modelos/armas/${arma}.bbmodel` : `${OBJETOS[e.qual]?.nome} · modelos/${caminhoObjeto(e.qual)}.bbmodel`}</span>
+        <span className="nome">{ehPele(e.qual) ? `${humano![1]} · modelos/testes/matheus-lowpoly.glb` : humano ? `${humano[1]} · modelos/${e.qual}.bbmodel` : mae ? 'A Mãe · modelos/fantasmas/mae.bbmodel' : e.qual === MESTRE ? 'O Mestre · modelos/fantasmas/mestre.bbmodel' : e.qual === GRALHA ? 'A Gralha · modelos/fantasmas/gralha.bbmodel' : demonio ? `${demonio.nome} · modelos/${demonio.arquivo}.bbmodel` : arma ? `${ARMAS.find(([k]) => k === arma)?.[1]} · modelos/armas/${arma}.bbmodel` : `${OBJETOS[e.qual]?.nome} · modelos/${caminhoObjeto(e.qual)}.bbmodel`}</span>
         <span className="espaco" />
         <button className="bt" onClick={() => go('dev')}>Voltar</button>
       </header>
@@ -192,7 +196,7 @@ export function VerModelos({ go }: { go: Go }) {
         <Canvas camera={{ position: [1.4, 1.4, 3.6], fov: 35, near: 0.02, far: 100 }}>
           <Luzes luz={e.luz} />
           <Golpes />
-          {agente ? <CenaAgente key={e.qual} modelo={e.qual as ModeloAgente} e={e} onInfo={setInfo} onMunicao={setMunicao} /> : mae ? <CenaMae e={e} onInfo={setInfo} /> : e.qual === ASSOMBRADO || e.qual === SOMBRA_ESP ? <CenaAssombrado key={e.qual} arquivo={demonio.arquivo} e={e} onInfo={setInfo} /> : e.qual === ASA || e.qual === ASA_ESP ? <CenaAsaSombria key={e.qual} arquivo={demonio.arquivo} e={e} onInfo={setInfo} /> : e.qual === DEVORA ? <CenaDevora e={e} onInfo={setInfo} /> : e.qual === DEVORA_ESP ? <CenaDevoraEspectros e={e} onInfo={setInfo} /> : e.qual === MANTO_ESP ? <CenaManto e={e} onInfo={setInfo} /> : e.qual === ASA_TERROR ? <CenaAsaTerror e={e} onInfo={setInfo} /> : e.qual === MESTRE ? <CenaMestre e={e} onInfo={setInfo} /> : e.qual === GRALHA ? <CenaGralha e={e} onInfo={setInfo} /> : <CenaObjeto key={e.qual} qual={e.qual} girar={e.girar} onInfo={setInfo} />}
+          {falta ? null : agente ? <CenaAgente key={e.qual} modelo={e.qual as ModeloAgente} e={e} onInfo={setInfo} onMunicao={setMunicao} /> : mae ? <CenaMae e={e} onInfo={setInfo} /> : e.qual === ASSOMBRADO || e.qual === SOMBRA_ESP ? <CenaAssombrado key={e.qual} arquivo={demonio.arquivo} e={e} onInfo={setInfo} /> : e.qual === ASA || e.qual === ASA_ESP ? <CenaAsaSombria key={e.qual} arquivo={demonio.arquivo} e={e} onInfo={setInfo} /> : e.qual === DEVORA ? <CenaDevora e={e} onInfo={setInfo} /> : e.qual === DEVORA_ESP ? <CenaDevoraEspectros e={e} onInfo={setInfo} /> : e.qual === MANTO_ESP ? <CenaManto e={e} onInfo={setInfo} /> : e.qual === ASA_TERROR ? <CenaAsaTerror e={e} onInfo={setInfo} /> : e.qual === MESTRE ? <CenaMestre e={e} onInfo={setInfo} /> : e.qual === GRALHA ? <CenaGralha e={e} onInfo={setInfo} /> : <CenaObjeto key={e.qual} qual={e.qual} girar={e.girar} onInfo={setInfo} />}
           {e.grade && <Grid args={[8, 8]} cellSize={0.5} cellThickness={0.6} cellColor="#6a5a40" sectionSize={1} sectionThickness={1.2} sectionColor="#c89b4a" fadeDistance={14} infiniteGrid />}
           <OrbitControls makeDefault target={[0, 0.95, 0]} minDistance={0.2} maxDistance={e.qual === DEVORA ? 12 * ESCALA_DEVORA : 9} />
         </Canvas>
