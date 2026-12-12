@@ -1,13 +1,14 @@
 // Os efeitos no corpo da Mãe, leves para o celular (nenhuma luz nova; cada um é uma chamada de desenho, só enquanto aparece):
 //   o rosto que escurece: os vértices da cabeça e do queixo escurecem no próprio material dela (no grito: rosto.ts);
 //   a fase 4 (a última barra): o corpo inteiro preto e partículas brancas subindo dela (os olhos maiores: rosto.ts);
-//   as ondas do grito: anéis cinzas, chapados (2D), que saem da boca para a frente e abrem até sumir.
-// As ondas e as partículas ficam no mundo (não vão junto quando ela anda): ponha `grupo` na cena, fora do root dela.
+//   as ondas do grito: anéis cinzas, chapados (2D), que saem da boca para a frente e abrem até sumir;
+//   as lágrimas que pingam: gotas pretas de Luto que se soltam do queixo e caem até o chão (mais quando ela chora).
+// As ondas, as partículas e as gotas ficam no mundo (não vão junto quando ela anda): ponha `grupo` na cena, fora do root dela.
 import * as THREE from 'three'
 import type { Mae } from './modelo'
 import { EFEITOS } from './numeros'
 
-const N_ONDAS = 10, N_PARTICULAS = 140
+const N_ONDAS = 10, N_PARTICULAS = 140, N_GOTAS = 8
 
 interface Onda { t: number; dur: number; o: THREE.Vector3; d: THREE.Vector3 }
 export interface Efeitos {
@@ -16,6 +17,8 @@ export interface Efeitos {
   ondas: THREE.InstancedMesh; forca: THREE.InstancedBufferAttribute; onda: Onda[]
   pontos: THREE.Points; pos: Float32Array; cor: Float32Array; vel: Float32Array; vida: Float32Array; dura: Float32Array; prox: number; acc: number
   fontes: THREE.Object3D[] // de onde as partículas saem: os ossos do corpo e os painéis da saia
+  gotas: THREE.Points; gPos: Float32Array; gVel: Float32Array; gProx: number; gEspera: number
+  pingos: THREE.Object3D[] // de onde as gotas se soltam: a ponta das lágrimas, no queixo
 }
 
 /** Ensina o material do corpo a escurecer: o rosto (os vértices presos na cabeça e no queixo multiplicam a cor por
@@ -67,10 +70,19 @@ export function prepararEfeitos(m: Mae): Efeitos {
   pontos.frustumCulled = false; pontos.visible = false
   grupo.add(pontos)
 
+  // as gotas de Luto: pontos pretos quadrados (paradas ficam longe, embaixo do chão)
+  const gPos = new Float32Array(N_GOTAS * 3).fill(-99), gg = new THREE.BufferGeometry()
+  gg.setAttribute('position', new THREE.BufferAttribute(gPos, 3))
+  const gotas = new THREE.Points(gg, new THREE.PointsMaterial({ color: EFEITOS.gota.cor, size: EFEITOS.gota.tamanho, sizeAttenuation: true }))
+  gotas.frustumCulled = false; gotas.visible = false
+  grupo.add(gotas)
+  const pingos = ['lagrima_pingo_d', 'lagrima_pingo_e'].map((n) => m.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)
+
   const fontes = [m.quadril, m.tronco, m.peito, m.cabeca, ...m.bracos.flatMap((b) => [b.up, b.fo]), ...m.saiaRaiz, ...m.saiaRaiz]
   return {
     grupo, preta, ondas, forca, onda: Array.from({ length: N_ONDAS }, () => ({ t: 1, dur: 1, o: new THREE.Vector3(), d: new THREE.Vector3() })),
     pontos, pos, cor, vel: new Float32Array(N_PARTICULAS * 3), vida: new Float32Array(N_PARTICULAS), dura: new Float32Array(N_PARTICULAS), prox: 0, acc: 0, fontes,
+    gotas, gPos, gVel: new Float32Array(N_GOTAS), gProx: 0, gEspera: 1, pingos,
   }
 }
 
@@ -130,4 +142,22 @@ export function passoEfeitos(m: Mae, preta: number, dt: number) {
   }
   E.pontos.visible = vivas
   if (vivas) { E.pontos.geometry.attributes.position.needsUpdate = true; E.pontos.geometry.attributes.color.needsUpdate = true }
+  // ---------- as lágrimas que pingam: soltam do queixo (mais depressa quando o Luto engrossa) e caem até o chão ----------
+  const G = EFEITOS.gota, chao = m.root.getWorldPosition(_p).y
+  E.gEspera -= dt * m.expressao.lagrima
+  if (E.gEspera <= 0 && E.pingos.length && m.root.visible) {
+    E.gEspera = G.cada[0] + Math.random() * (G.cada[1] - G.cada[0])
+    const j = E.gProx; E.gProx = (E.gProx + 1) % E.gVel.length
+    E.pingos[Math.floor(Math.random() * E.pingos.length)].getWorldPosition(_p)
+    E.gPos.set([_p.x, _p.y, _p.z], j * 3); E.gVel[j] = 0
+  }
+  let caindo = false
+  for (let j = 0; j < E.gVel.length; j++) {
+    const i = j * 3 + 1
+    if (E.gPos[i] < -90) continue
+    E.gVel[j] += G.peso * dt; E.gPos[i] -= E.gVel[j] * dt
+    if (E.gPos[i] <= chao) E.gPos[i] = -99; else caindo = true
+  }
+  if (caindo || E.gotas.visible) E.gotas.geometry.attributes.position.needsUpdate = true
+  E.gotas.visible = caindo
 }

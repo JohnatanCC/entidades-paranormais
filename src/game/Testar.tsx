@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { LEVEL_H, type AreaAmbiente, type Chunk } from '../maps/types'
+import { LEVEL_H, type AreaAmbiente, type Chunk, type Opening } from '../maps/types'
 import { getSettings, setSettings, useSettings } from '../settings/settings'
 import { Acoes } from './input/acoes'
 import { ganchos } from '../dev/ganchos'
@@ -44,7 +44,7 @@ import { novoJogador, passoJogador } from './player/controle'
 import type { PoseMao } from './player/maos'
 import { montarAgente, type Agente, type ModeloAgente } from './player/modelo'
 import type { Expressao } from './player/rosto'
-import { AGENTE, CAMERA, ENGOLIDO, KITS, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA, TREMOR } from './player/numeros'
+import { AGENTE, CAMERA, DEVORADO, ENGOLIDO, KITS, LEVANTAR, LUTA, PRIMEIRA, PROTELUZ, QUEDA, TREMOR } from './player/numeros'
 import { escalaAgente, esquivaPerfeita, passoTempo, pausar, zerarTempo } from './tempo'
 import { tranco } from './player/dano'
 import { curar, ganharKit, machucado, novaVida, passoVida, tomarDano, usarKit, voltarVida } from './player/vida'
@@ -108,6 +108,11 @@ export interface AgenteNaFase {
   cuspir: (onde: THREE.Vector3, de: THREE.Vector3) => void
   /** mais lento: `quanto` (0..1), sumindo em `dura` s (a gosma) */
   lentidao: (quanto: number, dura: number) => void
+  /** agarrado (a Mãe): cai sentado e é arrastado pelas pernas até `ate` (um ponto vivo, no mundo) a `vel` m/s; não anda
+   *  nem esquiva, mas mira e atira; null = solto */
+  puxar: (ate: THREE.Vector3 | null, vel?: number) => void
+  /** devorado pela Mãe: a cena de ser engolido, em terceira pessoa (boca e de: vivos, no mundo); no fim, cai */
+  devorar: (boca: THREE.Vector3, de: THREE.Vector3) => void
   /** ganhou kits médicos (a onda limpa) */
   darKit: (n: number) => void
   /** pegou um item do chão (game/itens): os cartuchos na reserva ou o kit; false = cheio (o item fica lá) */
@@ -126,6 +131,8 @@ export interface AgenteNaFase {
   lamparina: { ergue: number; pos: THREE.Vector3; dir: THREE.Vector3 }
   /** quem as entidades podem atacar (entidades/foco.ts): o agente primeiro; no Testar, também o boneco da Lara (L) */
   jogadores: Jogador[]
+  /** alguma entidade está no vão desta porta (a Mãe passando): o E não fecha em cima dela (entidades/Entidades.tsx põe) */
+  ocupaPorta: ((o: Opening) => boolean) | null
   /** os espectrais (entidades/Espectrais.tsx): um roteiro invoca por aqui, sem caixa no mapa (as hordas); null no online */
   espectrais: ControleEspectrais | null
   /** os itens no chão (itens/Itens.tsx): os inimigos soltam por aqui; o E pega os do alto */
@@ -162,6 +169,9 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     camYaw: yaw, pitch: -0.12, k: 1, pivX: inicio[0], pivZ: inicio[2], pivY: inicio[1], altura: CAMERA.altura, travou: false,
     msg: '', msgT: 0, dica: null as string | null, levanta: 0, levantado: false, voltarJa: false, juntos: 0, dicaDois: null as string | null, mira: 0, mirando: false, escuro: 0, cair: false, golpe: false,
     volta: { x: inicio[0], y: inicio[1], z: inicio[2], yaw }, // onde ele volta depois de cair (o roteiro muda: o começo da arena)
+    cine: null as { t: number; boca: THREE.Vector3; de: THREE.Vector3; x0: number; y0: number; z0: number; lado: number } | null, // devorado pela Mãe: a cena
+    cineK: 0, // 0..1: o quanto a câmera está na da cena
+    puxa: null as { ate: THREE.Vector3; vel: number } | null, // agarrado pela Mãe: para onde é arrastado
     lento: { quanto: 0, t: 0, dura: 1 }, // a gosma: o quanto e quanto falta para sumir
     abrir: { t: -1, ponto: new THREE.Vector3() }, // a mão indo à maçaneta (t < 0: não está)
     envio: 0, // s desde a última pose mandada (o teste online)
@@ -198,7 +208,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     }
     const preso = (sim: boolean) => { const s = est.current; s.j.preso = sim; agente.root.visible = !sim; sombra.visible = !sim; escurecer(sim ? ENGOLIDO.escuro : 0) }
     const f: AgenteNaFase = {
-      agente, mundo, aoVoltar: null, alvos: [], jogadores: [], espectrais: null, itens: null, lamparina: { ergue: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1) },
+      agente, mundo, aoVoltar: null, ocupaPorta: null, alvos: [], jogadores: [], espectrais: null, itens: null, lamparina: { ergue: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1) },
       pode: () => est.current.j.caido < 0 && !est.current.j.preso,
       ferir: (dano, de, sempre = false) => {
         const s = est.current, j = s.j, E = AGENTE.esquiva.invul
@@ -245,10 +255,17 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
       },
       avisar: (texto) => { const s = est.current; s.msg = texto; s.msgT = 2 },
       curar: (n) => curar(vida, n),
+      devorar: (boca, de) => {
+        const s = est.current, j = s.j
+        if (j.caido >= 0 || s.cine) return
+        s.puxa = null; j.puxado = true; j.preso = true
+        s.cine = { t: 0, boca, de, x0: j.x, y0: j.y, z0: j.z, lado: 0 }
+      },
+      puxar: (ate, vel = 0) => { const s = est.current; s.puxa = ate ? { ate, vel } : null; s.j.puxado = !!ate && s.j.caido < 0 },
       lentidao: (quanto, dura) => { const L = est.current.lento; if (quanto >= L.quanto * (L.t / L.dura)) Object.assign(L, { quanto, t: dura, dura }) },
       pontoDeVolta: (x, z, yaw) => { est.current.volta = { x, y: chaoEm(mundo, x, z, 0.3) ?? 0, z, yaw } },
     }
-    f.jogadores.push({ nome: rede?.nome ?? 'Matheus', p: agente.root.position, pode: f.pode, ferir: (dano, de) => f.ferir(dano, de), lamparina: f.lamparina })
+    f.jogadores.push({ nome: rede?.nome ?? 'Matheus', p: agente.root.position, pode: f.pode, ferir: (dano, de, sempre) => f.ferir(dano, de, sempre), puxar: (ate, vel) => f.puxar(ate, vel), devorar: (boca, de) => f.devorar(boca, de), avisar: (t) => f.avisar(t), lamparina: f.lamparina })
     return f
   }, [agente, mundo, sombra, vida, municao, hud, rede])
   const montou = useRef(aoMontar); montou.current = aoMontar
@@ -382,7 +399,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         if (j.caido >= QUEDA.escurece && s.escuro !== LEVANTAR.escuro) { s.escuro = LEVANTAR.escuro; escuroRef.current(LEVANTAR.escuro) }
         s.dicaDois = `Caído · ${rede.outro.nome} pode te levantar (segurando E perto de você)`
         if (s.levantado) { // levantou: em pé no lugar, com parte da vida
-          s.levantado = false; j.caido = -1; s.escuro = 0; escuroRef.current(0)
+          s.levantado = false; j.caido = -1; s.escuro = 0; escuroRef.current(0); agente.root.visible = sombra.visible = true
           voltarVida(vida); vida.atual = Math.round(AGENTE.vida * LEVANTAR.vida); vida.invul = LEVANTAR.invul
           return
         }
@@ -396,7 +413,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
         const V = s.volta // o ponto de volta (o começo do teste; numa fase, o começo da arena)
         s.j = novoJogador(V.x, chaoEm(mundo, V.x, V.z, V.y + 0.3) ?? V.y, V.z, V.yaw)
         s.camYaw = V.yaw; s.pitch = -0.12; s.pivX = V.x; s.pivZ = V.z; s.pivY = s.j.y
-        s.escuro = 0; escuroRef.current(0); s.lento.t = 0
+        s.escuro = 0; escuroRef.current(0); s.lento.t = 0; agente.root.visible = sombra.visible = true // (devorado, ele sumiu)
         voltarVida(vida); voltarMunicao(municao) // volta com a vida e a munição cheias (e os kits e os cartuchos do começo)
         naFase.aoVoltar?.()
         return // o próximo quadro começa em pé, no lugar novo
@@ -436,8 +453,26 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     passoJogador(j, acoes, s.camYaw, mundo, dt)
     const primeira = getSettings().vista === 'primeira'
     if (primeira && j.esquiva < 0 && !caido) j.yaw = s.camYaw // em primeira pessoa o corpo olha para onde a câmera olha
+    // agarrado pela Mãe: arrastado pelas pernas até ela, sempre virado para ela (caiu: ela larga)
+    if (caido) { s.puxa = null; j.puxado = false }
+    // devorado (a Mãe): puxado do chão para a boca dela, virado para ela; entra no escuro, a tela fecha e ele cai
+    if (s.cine && !caido) {
+      const C = s.cine, D = DEVORADO, kp = Math.max(0, Math.min(1, (C.t += dt, (C.t - D.puxa[0]) / (D.puxa[1] - D.puxa[0])))), k = kp * kp * (3 - 2 * kp)
+      j.x = C.x0 + (C.boca.x - C.x0) * k; j.z = C.z0 + (C.boca.z - C.z0) * k; j.y = C.y0 + (C.boca.y - 0.55 - C.y0) * k; j.vx = j.vz = 0
+      j.yaw = Math.atan2(C.de.x - j.x, C.de.z - j.z)
+      if (C.t >= D.some && agente.root.visible) agente.root.visible = sombra.visible = false
+      if (C.t >= D.preto && s.escuro < 1) { s.escuro = 1; escuroRef.current(1) }
+      if (C.t >= D.fim) { // acabou: cai (escondido, no escuro) onde estava, e volta no ponto de volta
+        j.x = C.x0; j.z = C.z0; j.y = C.y0; s.cine = null; j.preso = j.puxado = false; vida.atual = 0; s.cair = true
+      }
+    }
+    else if (s.puxa) {
+      const dx = s.puxa.ate.x - j.x, dz = s.puxa.ate.z - j.z, l = Math.hypot(dx, dz) || 1, anda = Math.min(s.puxa.vel * dt, l)
+      j.x += (dx / l) * anda; j.z += (dz / l) * anda; j.y = chaoEm(mundo, j.x, j.z, j.y + 0.3) ?? j.y; j.vx = j.vz = 0
+      j.yaw = Math.atan2(dx, dz)
+    }
     // as portas: a mais perto na frente (do corpo ou da câmera); E abre, fecha ou diz por que não
-    animarPortas(portas, dt)
+    animarPortas(portas, dt, mundo)
     const porta = portaPerto(mundo, j.x, j.y, j.z, [j.yaw, s.camYaw])
     const item = caido || j.preso ? null : naFase.itens?.noAlcance(j.x, j.y, j.z) ?? null // o item no alto (em cima de uma mesa): o E pega antes da porta
     // as armas: a principal (na mão) e a secundária. O Q alterna as duas; a roda de armas (a rodinha do mouse) põe a escolhida na mão e
@@ -469,7 +504,8 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     if (interage && item) naFase.itens?.pegar(item.id)
     else if (interage && porta && !caido) {
       const antes = portas.get(porta.id)?.aberta
-      const msg = usarPorta(mundo, portas, porta, j.x, j.z); if (msg) { s.msg = msg; s.msgT = 2.5 }
+      // (a Mãe no vão: não fecha em cima dela)
+      const msg = antes && naFase.ocupaPorta?.(porta) ? null : usarPorta(mundo, portas, porta, j.x, j.z); if (msg) { s.msg = msg; s.msgT = 2.5 }
       const viva = portas.get(porta.id) // abriu ou fechou: o outro jogador vê
       if (rede && viva && viva.aberta !== antes) rede.con.enviar({ t: 'porta', id: porta.id, aberta: viva.aberta, lado: viva.lado })
       s.abrir.t = 0; s.abrir.ponto.set(...macanetaDe(porta, j.x, j.z))
@@ -497,7 +533,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     }
     else if (agente.arma === 'escopeta' && atira && clicou && municao.balas > 0) cortarRecarga(municao)
     passoMunicao(municao, agente.arma, j.esquiva < 0 && !caido, dt)
-    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso, carga: carregando ? Math.min(1, s.carga / LUZ.maximo) : -1, primeira: s.fora < 0.5 }
+    const ea = { mover, velocidade: j.velocidade, corrida: j.corrida, esquiva: j.esquiva >= 0 ? Math.min(1, j.esquiva / 0.5) : -1, expressao: ver.current.exp, mao: ver.current.mao, mira: { quer, alvo: v.alvo }, queda: caido ? j.caido : undefined, puxado: j.puxado, ferido: machucado(vida), municao, alcanca: s.abrir.t >= 0 ? s.abrir : undefined, lamparina: !caido && !j.preso && acoes.lamparina(), guarda: defende, conjura: s.magia && !caido && !j.preso, carga: carregando ? Math.min(1, s.carga / LUZ.maximo) : -1, primeira: s.fora < 0.5 }
     animarAgente(agente, ea, dt)
     // o teste online: a minha pose para o outro, 20 vezes por segundo
     if (rede && (s.envio += dt) >= 1 / RITMO.pose) {
@@ -595,7 +631,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     cam.position.lerpVectors(v.de, v.para, Math.max(0.1, s.k - 0.03))
     // a primeira pessoa: nos olhos, um pouco à frente do corpo (sem o atraso do pivô: o corpo não sai do lugar na tela). Na
     // cambalhota, caído ou engolido, a câmera sai sozinha para o ombro (o corpo aparece) e volta quando a ação acaba
-    const fora = !primeira || j.esquiva >= 0 || caido || j.preso
+    const fora = !primeira || j.esquiva >= 0 || caido || j.preso || !!s.cine
     s.fora = amortece(s.fora, fora ? 1 : 0, fora ? P.sai : P.volta, dt)
     if (s.fora < 0.999) cam.position.lerp(v.vel.set(j.x + Math.sin(s.camYaw) * P.frente, s.pivY + P.olhos, j.z + Math.cos(s.camYaw) * P.frente), 1 - s.fora)
     agente.head.scale.setScalar(s.fora < 0.2 ? 0.001 : 1) // de dentro, a cabeça some (não fica na frente da câmera)
@@ -603,9 +639,22 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     const teto = tetoEm(mundo, cam.position.x, cam.position.z, j.y)
     cam.position.y = Math.max(j.y + 0.25, teto !== null ? Math.min(cam.position.y, teto - 0.2) : cam.position.y)
     cam.lookAt(cam.position.x + v.f.x, cam.position.y + v.f.y, cam.position.z + v.f.z)
+    // devorado: a câmera sai para o lado da linha entre ele e a Mãe, mostrando os dois (o lado com mais espaço, escolhido uma vez)
+    s.cineK = amortece(s.cineK, s.cine ? 1 : 0, DEVORADO.entra, dt)
+    if (s.cine && s.cineK > 0.001) {
+      const C = s.cine, D = DEVORADO, dx = C.de.x - j.x, dz = C.de.z - j.z, l = Math.hypot(dx, dz) || 1
+      v.de.set((C.de.x + C.x0) / 2, C.y0 + D.olha, (C.de.z + C.z0) / 2)
+      const ponto = (lado: number) => v.para.set(v.de.x + (-dz / l) * D.lado * lado, v.de.y + D.alto, v.de.z + (dx / l) * D.lado * lado)
+      if (!C.lado) { const a = alcanceCamera(mundo, v.de, ponto(1)), b = alcanceCamera(mundo, v.de, ponto(-1)); C.lado = a >= b ? 1 : -1 }
+      const k = alcanceCamera(mundo, v.de, ponto(C.lado))
+      v.para.lerpVectors(v.de, v.para, Math.max(0.25, k - 0.05))
+      cam.position.lerp(v.para, s.cineK)
+      v.vel.set(cam.position.x + v.f.x, cam.position.y + v.f.y, cam.position.z + v.f.z).lerp(v.de, s.cineK)
+      cam.lookAt(v.vel)
+    }
     aplicarTremor(cam, dt) // o tremor da tela (o Devora entrando e saindo do chão, a investida...)
     const fovFora = B.fov + (M.fov - B.fov) * mk, fovDentro = P.fov + (P.fovMira - P.fov) * mk
-    const fov = fovDentro + (fovFora - fovDentro) * s.fora + CAMERA.fovCorrendo * j.corrida
+    const fov = fovDentro + (fovFora - fovDentro) * s.fora + CAMERA.fovCorrendo * j.corrida + (DEVORADO.fov - fovFora) * s.cineK
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix() }
   })
 
@@ -613,7 +662,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
   // mapa pôs (a aba Entidades do criador): ganham vida aqui, com o controle do agente
   return <>
     {!semLuz && <Iluminacao ambiente={ambiente} areas={areas} em={agente.root.position} />}
-    <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} />
+    <Entidades chunks={listaDeBlocos} fase={naFase} rede={rede?.con} portas={portas} />
     <Entulhos chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />
     <Rachadas chunks={listaDeBlocos} fase={naFase} rede={rede?.con} portas={portas} />
     <Quebraveis chunks={listaDeBlocos} fase={naFase} rede={rede?.con} assa={assa} />

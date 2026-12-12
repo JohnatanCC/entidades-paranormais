@@ -5,7 +5,11 @@
 //   garra: ergue o braço (o aviso), corta na diagonal com um passo à frente (o bote); a última garrada fica mais;
 //   aproximar: avança aos trancos (arranca, quase para, arranca) até ficar a 1 m;
 //   investida: sai de baixo voando baixo, garras na frente, a boca escancarada; pousa derrapando e volta à guarda;
-//   carga: agacha tremendo e guincha (o aviso), dispara correndo em linha reta e derrapa.
+//   carga: agacha tremendo e guincha (o aviso), dispara correndo em linha reta e derrapa;
+//   engolir: chegou nela: debruça com a boca escancarada, as mãos do filho saem da boca e o puxam para dentro;
+//   puxar: pegou alguém no agarrão: os braços ficam esticados até ele, as mãos fechadas, enquanto o arrasta (quem diz o
+//   comprimento, a cada quadro, é o jogo: g.alcance; acaba quando o jogo corta);
+//   agarrar (a perseguição): grita abrindo os braços (o aviso) e os estica em linha reta até 15 m; seguram e recolhem.
 // E os do Luto (os efeitos em luto.ts, no lugar onde ela está):
 //   mergulhar: afunda em pé, curvando, os braços sobem e somem por último;
 //   finta: surge até o peito, guincha e afunda de novo;
@@ -18,9 +22,9 @@ import { anel, bolha, estufar, respingo, type Luto } from './luto'
 import { ESTADO, GOLPE, LUTO } from './numeros'
 import { misturar, pose0, type Pose } from './pose'
 
-export type NomeGolpe = 'garra_d' | 'garra_e' | 'garra_ultima_d' | 'garra_ultima_e' | 'aproximar' | 'investida' | 'carga'
+export type NomeGolpe = 'garra_d' | 'garra_e' | 'garra_ultima_d' | 'garra_ultima_e' | 'aproximar' | 'investida' | 'carga' | 'agarrar' | 'puxar' | 'engolir'
   | 'mergulhar' | 'finta' | 'surgir' | 'aviso' | NomeEstado
-/** parou = quando parou de correr (−1 = ainda não); alcance = até onde a investida vai (m); fase = o passo da corrida (no
+/** parou = quando parou de correr (−1 = ainda não); alcance = até onde a investida vai (m; no agarrão, até onde os braços esticam); fase = o passo da corrida (no
  *  aviso, o relógio das ondas); feito = os efeitos que já saíram (cada um uma vez); acc = o relógio das bolhas */
 export interface Golpe { nome: NomeGolpe; t: number; dur: number; rate: number; parou: number; alcance: number; fase: number; feito: Set<string>; acc: number }
 /** Onde ela está (para os efeitos do Luto), as mãos e os olhos dela (no mundo); onda = solta uma onda do grito da boca. */
@@ -37,12 +41,34 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 export function novoGolpe(nome: NomeGolpe): Golpe {
   const G = GOLPE
   if (ehEstado(nome)) return { nome, t: 0, dur: ESTADO[nome].dur, rate: ESTADO[nome].rate, parou: -1, alcance: 0, fase: 0, feito: new Set(), acc: 0 }
+  if (nome === 'engolir') return { nome, t: 0, dur: G.engolir.dur, rate: G.engolir.rate, parou: -1, alcance: 0, fase: 0, feito: new Set(), acc: 0 }
+  if (nome === 'puxar') return { nome, t: 0, dur: 999, rate: G.agarrar.rate, parou: -1, alcance: 0, fase: 0, feito: new Set(), acc: 0 }
   const luto = nome === 'mergulhar' || nome === 'finta' || nome === 'aviso' ? DO_LUTO[nome] : null
   const dur = nome.startsWith('garra') ? G.garra.preparo + (nome.includes('ultima') ? G.garra.ultima : G.garra.corte)
     : nome === 'aproximar' ? G.aproximar.dur : nome === 'investida' ? G.investida.dur : nome === 'carga' ? G.carga.prepara + G.carga.corre + G.carga.derrapa
+    : nome === 'agarrar' ? G.agarrar.prepara + G.agarrar.alcance / G.agarrar.vel + G.agarrar.segura + G.agarrar.recolhe
     : nome === 'surgir' ? LUTO.surgir.espera + LUTO.surgir.dur : luto!.dur
-  const rate = nome.startsWith('garra') ? G.garra.rate : nome === 'surgir' ? LUTO.surgir.rate : luto ? luto.rate : G[nome as 'aproximar' | 'investida' | 'carga'].rate
-  return { nome, t: 0, dur, rate, parou: -1, alcance: 0, fase: 0, feito: new Set(), acc: 0 }
+  const rate = nome.startsWith('garra') ? G.garra.rate : nome === 'surgir' ? LUTO.surgir.rate : luto ? luto.rate : G[nome as 'aproximar' | 'investida' | 'carga' | 'agarrar'].rate
+  return { nome, t: 0, dur, rate, parou: -1, alcance: nome === 'agarrar' ? G.agarrar.alcance : 0, fase: 0, feito: new Set(), acc: 0 }
+}
+
+/** O agarrão: até onde os braços estão esticados agora (m além do braço): vão, seguram, recolhem. */
+export function esticado(g: Golpe): number {
+  const G = GOLPE.agarrar, u = g.t - G.prepara, vai = g.alcance / G.vel
+  if (g.nome === 'puxar') return g.alcance
+  if (g.nome !== 'agarrar' || u <= 0) return 0
+  return u < vai ? G.vel * u : u < vai + G.segura ? g.alcance : g.alcance * (1 - sm((u - vai - G.segura) / G.recolhe))
+}
+/** O engolir: o quanto as mãos do filho saíram (0..1) e o quanto já puxaram (0..1). */
+export function doFilho(g: Golpe | null): { sai: number; puxa: number } {
+  if (!g || g.nome !== 'engolir') return { sai: 0, puxa: 0 }
+  const E = GOLPE.engolir
+  return { sai: sm((g.t - E.sai[0]) / (E.sai[1] - E.sai[0])), puxa: sm((g.t - E.puxa[0]) / (E.puxa[1] - E.puxa[0])) }
+}
+/** O agarrão encurta: os braços param em `ate` m (bateram numa parede, ou pegaram alguém) e o golpe acaba mais cedo. */
+export function encurtar(g: Golpe, ate: number) {
+  const G = GOLPE.agarrar
+  g.alcance = Math.min(g.alcance, ate); g.dur = G.prepara + g.alcance / G.vel + G.segura + G.recolhe
 }
 
 /** Um quadro do golpe: muda a pose-alvo (que chega com a parada dentro) e diz quanto ela avança e a altura do corpo. */
@@ -83,6 +109,33 @@ export function quadroDoGolpe(g: Golpe, P: Pose, parada: Pose, perto: number, dt
     for (const A of I.a) Object.assign(A, { x: -I.lean - 1.5 + 0.95 * land, z: 0.22 + 0.25 * land, tw: 0.3, el: -0.1 - 0.55 * land, wr: -0.2 + 0.4 * land, curl: 0.08 + 0.5 * land, sp: 1 })
     misturar(I, parada, rec, P)
     return { avanca, y: -G.fundo * (1 - up) + 0.18 * Math.sin(fl * Math.PI) * up }
+  }
+  if (g.nome === 'engolir') { // debruça sobre ele, o quadril desce, a cabeça avança; as mãos dela seguram os lados dele
+    const E = GOLPE.engolir, a = sm(t / E.debruca), tr = Math.sin(t * 41) * a
+    P.lean = 1.0 * a + 0.5 * (1 - a); P.hy = -0.32 * a; P.nx = -0.25 * a + tr * 0.03; P.nz = tr * 0.03; P.jaw = 1
+    for (const A of P.a) Object.assign(A, { x: lerp(A.x, -P.lean - 0.75, a), z: lerp(A.z, 0.42, a), el: lerp(A.el, -0.6, a), wr: 0.4, curl: 0.75, sp: 0.2, tw: 0 })
+    return { avanca: 0, y: 0 }
+  }
+  if (g.nome === 'agarrar' || g.nome === 'puxar') {
+    const G = GOLPE.agarrar
+    if (g.nome === 'puxar') { // segurando: o corpo joga o peso para trás, puxando; a cabeça treme
+      const tr = Math.sin(t * 37)
+      P.lean = 0.55 + 0.06 * Math.sin(t * 5); P.nx = -0.35 + tr * 0.03; P.nz = tr * 0.04; P.jaw = 1; P.hy = -0.14
+      for (const A of P.a) Object.assign(A, { x: -P.lean - 1.5, z: 0.06, el: 0, wr: 0, tw: 0, curl: 0.9, sp: 0 })
+      return { avanca: 0, y: 0 }
+    }
+    if (t < G.prepara) { // o aviso: endireita, a cabeça para trás, os braços abrem para os lados tremendo; a boca escancara
+      const a = sm(t / 0.3), sh = Math.sin(t * 43) * a
+      P.lean = 0.5 - 0.35 * a; P.nx = 0.3 * a + sh * 0.03; P.jaw = a; P.hy = 0.02 * a
+      for (const A of P.a) Object.assign(A, { x: lerp(A.x, -P.lean - 0.7 + sh * 0.05, a), z: lerp(A.z, 1.15, a), el: lerp(A.el, -0.5, a), wr: 0.5, curl: 0.05, sp: 1, tw: 0 })
+      g.acc += dt; if (g.acc > 0.14 && t > 0.2) { g.acc = 0; ctx.onda() }
+      return { avanca: 0, y: 0 }
+    }
+    // os braços vão retos para a frente (o corpo se joga junto); no fim, as mãos fecham
+    const fecha = sm((t - G.prepara - g.alcance / G.vel) / 0.12)
+    P.lean = 0.85; P.nx = -0.5; P.jaw = 1; P.hy = -0.08
+    for (const A of P.a) Object.assign(A, { x: -P.lean - 1.5, z: 0.06, el: 0, wr: 0, tw: 0, curl: 0.05 + 0.85 * fecha, sp: 1 - fecha })
+    return { avanca: 0, y: 0 }
   }
   // a carga
   const G = GOLPE.carga

@@ -142,7 +142,7 @@ const ESPECTRAIS: typeof DEMONIOS = {
 // os ataques no Ver modelos: cada botão é uma sequência de golpes (contra um alvo marcado no chão)
 const ATAQUES: [string, string, NomeGolpe[]][] = [
   ['garra', 'Garra', ['garra_d']], ['garras', 'Duas garradas', ['garra_d', 'garra_ultima_e']], ['aproximar', 'Aproximar aos trancos', ['aproximar']],
-  ['investida', 'Investida', ['investida']], ['carga', 'Carga', ['carga']],
+  ['investida', 'Investida', ['investida']], ['carga', 'Carga', ['carga']], ['agarrar', 'Agarrão', ['agarrar']],
 ]
 const DO_LUTO: [string, string, NomeGolpe[]][] = [
   ['mergulha', 'Mergulhar e voltar', ['mergulhar', 'surgir']], ['finta', 'Finta e investida', ['mergulhar', 'finta', 'investida']],
@@ -242,7 +242,7 @@ export function VerModelos({ go }: { go: Go }) {
         </section>}
         {e.qual === GRALHA && <section><small>Bate as asas (a descida mais rápida), plana de vez em quando, e a cabeça fica quase parada no ar. Pousar e olhar vêm depois.</small></section>}
         {mae && <Opcoes titulo="Expressão" lista={[[null, 'Automática'], ...EXPRESSOES_MAE] as [ExpressaoMae | null, string][]} valor={e.rostoMae} onEscolher={(rostoMae) => muda({ rostoMae })} />}
-        {mae && <Opcoes titulo="Ela está" lista={[[false, 'Patrulhando (cantarola)'], [true, 'Caçando (respira e guincha)']] as [boolean, string][]} valor={e.caca} onEscolher={(caca) => muda({ caca })} />}
+        {mae && <Opcoes titulo="Ela está" lista={[[false, 'Patrulhando (chora baixo)'], [true, 'Caçando (respira e guincha)']] as [boolean, string][]} valor={e.caca} onEscolher={(caca) => muda({ caca })} />}
         {mae && <Opcoes titulo="Fase" lista={[[false, 'Fases 1 a 3'], [true, 'Fase 4 (a última barra)']] as [boolean, string][]} valor={e.fase4} onEscolher={(fase4) => muda({ fase4 })} />}
         {mae && <section>
           <b>Ataques</b>

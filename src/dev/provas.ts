@@ -23,7 +23,10 @@
 //   provas.cena()                                            a cena do Testar aberto (luzes, malhas), para inspecionar
 //   provas.fase()                                            o controle do agente na fase (a vida não; os alvos das balas: .alvos)
 //   provas.foco()                                            no Testar: quem cada entidade caça e a ameaça de cada jogador (L põe a Lara)
-//   provas.caixas()                                          no Testar: cada caixa de espectrais (invocou, vivos, recarga) e os espectrais dela (caça ou patrulha)
+//   provas.grade(true)                                       no Testar: a grade de passos da Mãe (pontos, cômodos, ms); true desenha no chão, false apaga
+//   provas.agarrao()                                         no Testar: a primeira Mãe vira para o agente e solta o agarrão já
+//   provas.levarMae(x, z, andar?)                            no Testar: a primeira Mãe vai até lá pela grade (null: volta a pensar sozinha)
+//   provas.caixas()                                         no Testar: cada caixa de espectrais (invocou, vivos, recarga) e os espectrais dela (caça ou patrulha)
 //   provas.rede()                                            no teste online: a conexão (papel, código, ping; ouvir('pose', fn) conta as mensagens)
 //   provas.qualidade()                                    o nível de qualidade valendo agora (baixo, medio, alto)
 //   provas.passo('agente', 2.4, { corrida, arma, frente, mover })   o andar (ou a corrida) em 8 quadros de um ciclo
@@ -76,8 +79,9 @@ import { chuvaDeTentaculos, novosEfeitosDevora, passoEfeitosDevora } from '../ga
 export interface Cena { m: Mae | null; sc: THREE.Scene }
 type Camera = 'frente' | 'lado' | 'tras' | '34' | 'agente' | 'rosto' | { de: number[]; alvo: number[]; fov?: number }
 
-/** A Mãe num instante: assenta na parada, começa o golpe (dur encurta) e anima até `ate` s, num cenário com chão. */
-async function mae(golpe: NomeGolpe | null, ate: number, estado: EstadoMae & { dur?: number } = {}): Promise<Cena> {
+/** A Mãe num instante: assenta na parada, começa o golpe (dur encurta) e anima até `ate` s, num cenário com chão;
+ *  anda = m/s para a frente (o andar a 0,95; a corrida da caça a 4,3), e no fim ela volta ao meio para a foto. */
+async function mae(golpe: NomeGolpe | null, ate: number, { anda = 0, ...estado }: EstadoMae & { dur?: number; anda?: number } = {}): Promise<Cena> {
   const m = montarMae(), sc = new THREE.Scene()
   sc.background = new THREE.Color('#1c1a1e')
   sc.add(new THREE.HemisphereLight('#ffffff', '#4a4640', 1))
@@ -86,15 +90,16 @@ async function mae(golpe: NomeGolpe | null, ate: number, estado: EstadoMae & { d
   sc.add(m.root, m.efeitos.grupo)
   for (let i = 0; i < 40; i++) animarMae(m, { fase4: estado.fase4 }, 1 / 60)
   if (golpe) { const g = golpear(m, golpe); if (estado.dur) g.dur = estado.dur }
-  for (let t = 0; t < ate; t += 1 / 60) { const s = animarMae(m, estado, 1 / 60); if (m.anim.golpe) m.root.position.y = s.y }
-  m.root.updateMatrixWorld(true)
+  if (golpe === 'engolir' && !estado.alvo) estado.alvo = new THREE.Vector3(0, 0.5, 1.4) // as mãos do filho vão no peito de quem está sentado ali
+  for (let t = 0; t < ate; t += 1 / 60) { m.root.position.z += anda / 60; const s = animarMae(m, estado, 1 / 60); if (m.anim.golpe) m.root.position.y = s.y }
+  m.root.position.z = 0; m.root.updateMatrixWorld(true)
   await new Promise((ok) => setTimeout(ok, 600)) // a textura chegar
   return { m, sc }
 }
 
 /** O Matheus com uma arma num instante, no lugar: 'recarga' (a escopeta com `balas` no cano começa a recarregar),
  *  'tiro' (mirando para a frente, segurando o gatilho) ou null; animado até `ate` s. andar = m/s (no lugar, como no Ver modelos). */
-async function agente(arma: Arma | null, acao: 'recarga' | 'tiro' | null, ate: number, andar = 0, balas = 0): Promise<Cena> {
+async function agente(arma: Arma | null, acao: 'recarga' | 'tiro' | 'puxado' | null, ate: number, andar = 0, balas = 0): Promise<Cena> {
   const a = montarAgente(), sc = new THREE.Scene(), M = novaMunicao(), alvo = new THREE.Vector3(0, 1.45, 8)
   sc.background = new THREE.Color('#1c1a1e')
   sc.add(new THREE.HemisphereLight('#ffffff', '#4a4640', 1))
@@ -103,12 +108,12 @@ async function agente(arma: Arma | null, acao: 'recarga' | 'tiro' | null, ate: n
   sc.add(a.root)
   if (arma) pegarArma(a, arma)
   a.anim.parado.espera = 99 // sem gesto sorteado: a foto sai igual
-  const e = (mira: boolean) => ({ velocidade: andar, corrida: andar > 3 ? 1 : 0, esquiva: -1, municao: M, mira: { quer: mira, alvo } })
+  const e = (mira: boolean) => ({ velocidade: andar, corrida: andar > 3 ? 1 : 0, esquiva: -1, municao: M, mira: { quer: mira, alvo }, puxado: acao === 'puxado' })
   for (let i = 0; i < 60; i++) animarAgente(a, e(false), 1 / 60)
   if (acao === 'recarga') { M.balas = balas; recarregar(M) }
   for (let t = 0; t < ate; t += 1 / 60) {
     passoMunicao(M, a.arma, true, 1 / 60)
-    animarAgente(a, e(acao === 'tiro'), 1 / 60)
+    animarAgente(a, e(acao === 'tiro' || (acao === 'puxado' && !!arma)), 1 / 60) // puxado (a Mãe o arrasta): sentado, mirando
     if (gatilho(a, acao === 'tiro' && temTiro(M, a.arma), 1 / 60)) gastar(M, a.arma)
   }
   a.root.updateMatrixWorld(true)
@@ -401,4 +406,29 @@ function ir(x: number, z: number, yaw: number, pitch?: number, andar?: number) {
   return 'ok'
 }
 
-export const provas = { mae, agente, sonsDemonios, sonsAgente, assombrado, asaSombria, devora, gralha, mestre, fotos, limpar, medidas, som: som_, ir, passo, escorrega, qualidade: nivelAtual, sombras: contarSombras, cena: () => ganchos.cena, gl: () => ganchos.gl, camera: () => ganchos.camera, relogio: () => ganchos.relogio, gravar: gravarCena, fase: () => ganchos.fase, foco: () => ganchos.foco?.(), caixas: () => ganchos.caixas?.(), rede: () => ganchos.rede }
+// ---------- a grade de passos (world/grade.ts) ----------
+let desenhoGrade: THREE.Points | null = null
+function grade(desenhar?: boolean) {
+  const G = ganchos.grade
+  if (!G) return 'abra o Testar de um mapa com a Mãe primeiro'
+  if (desenhar !== undefined && desenhoGrade) { desenhoGrade.removeFromParent(); desenhoGrade.geometry.dispose(); (desenhoGrade.material as THREE.Material).dispose(); desenhoGrade = null }
+  const escada = (h: number) => h % 3.5 > 0.01
+  if (desenhar && ganchos.cena) {
+    // verde = chão; amarelo = vão de porta; azul = escada
+    const n = G.g.nos, pos = new Float32Array(n.length * 3), cor = new Float32Array(n.length * 3)
+    n.forEach((p, i) => {
+      pos.set([p.x, p.h + 0.05, p.z], i * 3)
+      cor.set(p.porta ? [1, 0.85, 0.1] : escada(p.h) ? [0.2, 0.5, 1] : [0.2, 0.9, 0.3], i * 3)
+    })
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cor, 3))
+    desenhoGrade = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.12, vertexColors: true, depthTest: false }))
+    desenhoGrade.renderOrder = 999
+    ganchos.cena.add(desenhoGrade)
+  }
+  return { pontos: G.g.nos.length, comodos: G.g.regioes.length, portas: G.g.nos.filter((p) => p.porta).length, escada: G.g.nos.filter((p) => escada(p.h)).length, ms: Math.round(G.ms) }
+}
+const agarrao = () => ganchos.agarrao?.() ?? 'abra o Testar de um mapa com a Mãe primeiro'
+const levarMae = (x: number | null, z = 0, andar = 0) => ganchos.levarMae?.(x, z, andar) ?? 'abra o Testar de um mapa com a Mãe primeiro'
+
+export const provas = { grade, levarMae, agarrao, mae, agente, sonsDemonios, sonsAgente, assombrado, asaSombria, devora, gralha, mestre, fotos, limpar, medidas, som: som_, ir, passo, escorrega, qualidade: nivelAtual, sombras: contarSombras, cena: () => ganchos.cena, gl: () => ganchos.gl, camera: () => ganchos.camera, relogio: () => ganchos.relogio, gravar: gravarCena, fase: () => ganchos.fase, foco: () => ganchos.foco?.(), caixas: () => ganchos.caixas?.(), rede: () => ganchos.rede }

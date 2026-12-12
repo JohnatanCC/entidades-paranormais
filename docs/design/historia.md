@@ -11,10 +11,10 @@ O Palacete Monteval fica numa cidade pequena do interior de São Paulo que cresc
 | 1894 | Afonso Monteval constrói o palacete com o dinheiro do café | O monograma da família no portão de ferro e na louça |
 | 1921 | O filho, Henrique, herda a casa e instala luz elétrica. São os anos dos jantares para 12 e dos saraus de teatro na sala de estar | Fios em isoladores de porcelana, as máscaras dos saraus |
 | Outubro de 1929 | A Bolsa de Nova York quebra e o preço do café despenca. Henrique perde quase tudo e não conta a ninguém | Os pares: ele vende os objetos de valor e põe cópias no lugar |
-| Início de 1930 | A luz é cortada por falta de pagamento e a família passa a viver de velas. O bebê, Antônio, adoece | Cera de vela em todo lugar |
-| Maio de 1930 | Antônio morre. Celina, que pegou a mesma febre, fica cega e não aceita a morte do filho | Espelhos cobertos com pano preto |
-| 23 de junho de 1930, véspera de São João | Henrique queima na caldeira as promissórias e as cartas dos credores. O fogo escapa e sobe pela escada de serviço, do porão ao sótão, com os gêmeos escondidos um em cada ponta. Henrique some naquela noite | A escada de serviço queimada, papéis meio queimados na caldeira, um ursinho em cada baú, o calendário da cozinha parado em junho de 1930 |
-| Inverno de 1930 | Celina e Lúcia morrem antes do fim do inverno. Só o mordomo fica | O berço e a caixinha de música |
+| Início de 1930 | A luz é cortada por falta de pagamento e a família passa a viver de velas. Henrique, afundado nas dívidas, fica irreconhecível | Cera de vela em todo lugar |
+| Maio de 1930 | Henrique queima o bebê Antônio, de 1 ano, na lareira da sala de estar (mudado em 10/dez; no jogo é contado pelas pistas e pela fala dela, **nunca mostrado**). Celina chora até quase cegar e não aceita a morte do filho | Espelhos cobertos com pano preto, a lareira da sala de estar |
+| 23 de junho de 1930, véspera de São João | Henrique queima na caldeira as promissórias e as cartas dos credores. O fogo escapa e sobe pela escada de serviço, do porão ao sótão, com os gêmeos escondidos um em cada ponta. Celina morre no fogo, ainda chorando (10/dez). Henrique some naquela noite | A escada de serviço queimada, papéis meio queimados na caldeira, um ursinho em cada baú, o calendário da cozinha parado em junho de 1930 |
+| Inverno de 1930 | Lúcia morre antes do fim do inverno. Só o mordomo fica | O berço e a caixinha de música |
 | 1931 | A casa vai a leilão com tudo dentro, e ninguém compra | Etiquetas do leilão coladas nos móveis cobertos |
 | 1952 | Bento, o mordomo, morre na casa. Desde então ela está fechada | A mesa posta para 12, coberta de pó |
 | Hoje | A cidade fala de luz nas janelas e de uma canção de ninar. A C.R.O.S. abre o caso | — |
@@ -38,9 +38,9 @@ Cada fantasma tem a sua história, o porquê de cada regra dele no jogo e a fras
 
 ### A Mãe: Celina
 
-Celina passou a primavera de 1930 no quarto do bebê, cantando para Antônio no escuro. Quando ele morreu, ela já tinha a mesma febre, e a febre levou a vista. Ela não aceitou. Henrique escondeu o berço e as roupinhas nos armários para ela parar de procurar, e ela passou a abrir todos os armários da casa, um por um, cantando.
+Celina passou a primavera de 1930 no quarto do bebê, cantando para Antônio no escuro. Quando Henrique o matou na lareira, ela chorou dia e noite, até as lágrimas levarem a vista. Ela não aceitou. Henrique escondeu o berço e as roupinhas nos armários para ela parar de procurar, e ela passou a abrir todos os armários da casa, um por um, cantando.
 
-- **Morta, voltou a enxergar:** em vida a febre levou a vista; agora ela vê tudo o que se mexe na casa, e qualquer vulto pode ser o filho.
+- **Quase cega, guiada pelo som** (10/dez, `docs/mae-perseguidora.md`): morta, ela continua chorando lágrimas densas e escuras (o Luto); enxerga só o que está bem perto e sente o resto pelo som e pela vibração, e qualquer barulho pode ser o filho.
 - **Barulho alto a faz procurar:** ela vai até o lugar e revira tudo em volta, como revirava a casa atrás do choro.
 - **Abre os esconderijos e arranca você de lá:** era nos armários que as coisas do bebê estavam escondidas.
 - **O berço muda de lugar a cada partida:** Henrique o escondia cada vez num cômodo.

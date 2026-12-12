@@ -214,6 +214,10 @@ export const MIRA = {
 // A queda (player/queda.ts), sem violência: perde as forças, cai de joelhos e tomba de lado; desacordado (respira)
 // Engolido (pelo Devora almas): a tela escurece só até esta parte (13/nov: era tudo; a queda continua escurecendo tudo)
 export const ENGOLIDO = { escuro: 0.4 }
+// devorado pela Mãe (o fim do agarrão, 10/dez): a cena, em terceira pessoa mesmo na primeira. puxa = de quando a quando
+// (s) ele é puxado para a boca; some = quando entra no escuro dela; preto = a tela fecha; fim = cai (e volta no ponto de
+// volta). A câmera: de lado da linha entre os dois, a `lado` m, `alto` m acima do meio, com o fov; entra = a pressa dela
+export const DEVORADO = { puxa: [1.25, 2.15], some: 2.05, preto: 2.3, fim: 2.9, lado: 2.6, alto: 0.7, olha: 1.05, fov: 46, entra: 4 }
 
 export const QUEDA = {
   cede: 0.3, // s: a cabeça cai, o tronco curva, os joelhos amolecem

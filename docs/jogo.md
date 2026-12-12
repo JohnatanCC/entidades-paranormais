@@ -483,6 +483,10 @@ O Glutão é gordo, esquelético e deformado, com núcleo brilhante na barriga.
 
 ## A Mãe (chefe, a luta do berçário)
 
+**O modelo novo (10/dez, `docs/mae-perseguidora.md`, parte 2):** 2,33 m, muito pálida, o vestido preto de luto, os olhos
+turvos de quase cega (sem o vermelho na caça), os cantos da boca que rasgam até perto das orelhas, os dentes, o Luto que
+escorre dos olhos e pinga do queixo. O que segue descreve a de antes; o esqueleto e as animações são os mesmos.
+
 **O modelo (10/nov, `modelos/fantasmas/mae.bbmodel`, `src/game/enemies/mae/`):** em blocos, **2,26 m** (maior que as
 portas de 2,1 m), magra e pálida; o rosto cadavérico (órbitas fundas, olhos brancos de cega que brilham, sobrancelhas
 finas, lágrimas de Luto, o queixo solto que cai no grito); o cabelo preto molhado repartido no meio, em 13 mechas com física; o vestido de linho creme com pregas, gola alta
@@ -589,8 +593,8 @@ Números da tabela `T` em `buildDemo()` do laboratório (linha ~7674); a lógica
 - O som liga no primeiro clique ou tecla (o navegador exige). O Ver modelos fica sem música, para ouvir as vozes.
 - **A Mãe, em 3 etapas:**
   - ✅ 1 (10/nov): **a voz** (`enemies/mae/sons.ts`).
-    - Patrulhando, ela **cantarola** a cantiga do laboratório (melodia original em lá menor), baixo, como de longe; nas
-      pausas, puxa o ar pelo nariz.
+    - Patrulhando, ela **chora baixo** e sussurra o nome do filho (10/dez, no lugar da cantiga: `docs/mae-perseguidora.md`);
+      nas pausas, puxa o ar pelo nariz e as lágrimas pingam.
     - **Caçando**, respira rasgado e guincha de tempos em tempos.
     - **Cada golpe e cada estado tem a sua voz, no momento do movimento:**
       - o rosnado do preparo e o grito da garra;

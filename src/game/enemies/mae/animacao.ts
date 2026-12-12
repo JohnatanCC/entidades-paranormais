@@ -14,19 +14,21 @@
 import * as THREE from 'three'
 import { animarMolas } from '../../corpo/molas'
 import type { Mae } from './modelo'
-import { EFEITOS, ESTADO, LUTO, MOV } from './numeros'
+import { EFEITOS, ESTADO, GOLPE, LUTO, MOV } from './numeros'
 import { animarRostoMae, type ExpressaoMae } from './rosto'
 import { ondaDoGrito, passoEfeitos } from './efeitos'
 import { passoSonsMae } from './sons'
-import { novoGolpe, quadroDoGolpe, type NomeGolpe, type SaidaGolpe } from './golpes'
+import { doFilho, esticado, novoGolpe, quadroDoGolpe, type NomeGolpe, type SaidaGolpe } from './golpes'
 import { estufar, type Luto } from './luto'
 import { aplicarPose, misturar, pose0, seguirPose, type Pose } from './pose'
 
 /** porta: quanto ela está passando pela porta (0..1); perto: a distância até o alvo à frente dela (os golpes param ao
  *  chegar); luto: onde saem os efeitos do Luto (as ondas, os respingos, o chão estufando); fase4: a última barra (ela
  *  fica preta, soltando partículas brancas, os olhos maiores); caca: ela está caçando (o rosto da caça; respira
- *  rasgado e guincha em vez de cantarolar); expressao: força uma (o Ver modelos) */
-export interface EstadoMae { porta?: number; perto?: number; luto?: Luto; fase4?: boolean; caca?: boolean; expressao?: ExpressaoMae }
+ *  rasgado e guincha em vez de chorar baixo); expressao: força uma (o Ver modelos); alvo = onde as mãos do filho vão no
+ *  engolir (o peito do agente, no mundo) */
+const _alvo = new THREE.Vector3(), _ombro = new THREE.Vector3(), BAIXO = new THREE.Vector3(0, -1, 0), FRENTE = new THREE.Vector3(0, 0, 1), _q2 = new THREE.Quaternion()
+export interface EstadoMae { alvo?: THREE.Vector3; porta?: number; perto?: number; luto?: Luto; fase4?: boolean; caca?: boolean; expressao?: ExpressaoMae }
 
 const EXPRESSAO_DO_ESTADO: Partial<Record<string, ExpressaoMae>> = { exausta: 'exausta', cambaleio: 'dor', enfraquecida: 'choro', capturada: 'terror' }
 /** A expressão de cada movimento: vazia procurando; caça quando viu você; fúria no ataque; e a de cada estado. */
@@ -35,6 +37,7 @@ function expressaoDe(m: Mae, caca: boolean): ExpressaoMae {
   if (!g) return caca ? 'caca' : 'vazia'
   const n = g.nome
   if (n.startsWith('garra') || n === 'investida' || n === 'carga' || n === 'finta') return 'furia'
+  if (n === 'agarrar' || n === 'puxar' || n === 'engolir') return 'grito' // a boca rasgada de orelha a orelha o golpe inteiro
   if (n === 'aproximar' || n === 'mergulhar' || n === 'aviso' || n === 'levanta') return 'caca'
   // surgir: vazia enquanto sobe de cabeça baixa; o guincho arregalado; depois, a caça
   if (n === 'surgir') { const u = g.t - LUTO.surgir.espera; return u < 2.95 ? 'vazia' : u < 3.8 ? 'grito' : 'caca' }
@@ -87,7 +90,11 @@ export function animarMae(m: Mae, e: EstadoMae, dt: number): { avanca: number; y
   A.giro = damp(A.giro, giro, 8, dt)
   const spd = Math.hypot(vf, vs)
   A.andar = damp(A.andar, Math.min(1, spd / 0.8), 6, dt)
-  A.passo += Math.min(spd, 4) * dt * MOV.andar.passo
+  // a passada alonga com a velocidade (a caça): menos passos por metro, cada um maior (o tamanho, lg, vai na raiz: dobrar
+  // a velocidade não dobra o passo)
+  A.passada = damp(A.passada, Math.max(1, Math.min(MOV.andar.longa, spd / MOV.andar.base)), 4, dt)
+  const lg = Math.sqrt(A.passada), corre = (A.passada - 1) / (MOV.andar.longa - 1)
+  A.passo += Math.min(spd, 5) * dt * MOV.andar.passo / lg
 
   // ---------- a pose-alvo: a parada, o andar por cima, a porta por cima ----------
   const T = pose0()
@@ -101,12 +108,37 @@ export function animarMae(m: Mae, e: EstadoMae, dt: number): { avanca: number; y
     T.a.forEach((B, k) => {
       const sw = Math.sin(g + k * Math.PI), lag = Math.sin(g + k * Math.PI - 0.9)
       // os braços descem e ficam pendurados (compensando a inclinação), balançando baixo, o cotovelo e a mão atrasados
-      B.x = lerp(B.x, -T.lean + 0.06, 0.88 * wk) + sw * 0.2 * wk; B.z = lerp(B.z, 0.15, 0.8 * wk) + 0.04 * wk * (0.5 + 0.5 * sw)
+      B.x = lerp(B.x, -T.lean + 0.06, 0.88 * wk) + sw * 0.2 * wk * lg; B.z = lerp(B.z, 0.15, 0.8 * wk) + 0.04 * wk * (0.5 + 0.5 * sw)
       B.el = lerp(B.el, -0.22, 0.6 * wk) - 0.3 * wk * Math.max(0, lag); B.wr = lerp(B.wr, 0.15, 0.5 * wk) + 0.28 * wk * lag
       B.curl = lerp(B.curl, 0.4, 0.5 * wk) + 0.1 * wk * (0.5 + 0.5 * lag); B.tw = lerp(B.tw, 0, 0.8 * wk)
     })
-    T.ly += Math.sin(g) * 0.13 * wk; T.hry -= Math.sin(g) * 0.09 * wk; T.hy -= 0.035 * wk * Math.abs(Math.cos(g))
+    T.ly += Math.sin(g) * 0.13 * wk * lg; T.hry -= Math.sin(g) * 0.09 * wk * lg; T.hy -= 0.035 * wk * lg * Math.abs(Math.cos(g))
+    T.lean += MOV.andar.curva * corre * wk; T.nx -= MOV.andar.curva * 0.7 * corre * wk // caçando, curva para a frente e a cabeça levanta para olhar
     T.nz += Math.sin(g) * 0.07 * wk; T.lz += Math.sin(g) * 0.04 * wk
+    // a corrida frenética (10/dez, a pedido: caçando ela não anda): acima do andar, o corpo se joga para a frente, os
+    // braços vão esticados para o agente e unham o ar um de cada vez, o tronco torce a cada passada, a cabeça treme
+    // esticada para a frente com a boca aberta
+    const C = MOV.corrida, fr = wk * Math.max(0, Math.min(1, (corre - C.de) / (1 - C.de))), f2 = fr * fr * (3 - 2 * fr)
+    if (f2 > 0.001) {
+      T.a.forEach((B, k) => {
+        const sw = Math.sin(g + k * Math.PI), unha = Math.max(0, Math.sin(g * 2 + k * 2.1))
+        B.x = lerp(B.x, -T.lean - C.braco + sw * C.bate, f2); B.z = lerp(B.z, 0.3 + 0.12 * sw, f2)
+        B.el = lerp(B.el, -0.75 + 0.5 * unha, f2); B.wr = lerp(B.wr, 0.55 - 0.7 * unha, f2); B.curl = lerp(B.curl, 0.08 + 0.5 * unha, f2); B.sp = lerp(B.sp, 1, f2)
+      })
+      T.lean += C.curva * f2; T.nx -= C.cabeca * f2; T.ly += Math.sin(g) * C.torce * f2; T.hy -= C.quica * f2 * Math.abs(Math.cos(g))
+      T.nz += (Math.sin(A.t * 31) * 0.6 + Math.sin(A.t * 19.3)) * C.treme * f2; T.ny += Math.sin(A.t * 23.7) * C.treme * f2
+      T.jaw = Math.max(T.jaw, (0.5 + 0.12 * Math.sin(A.t * 27)) * f2)
+    }
+  }
+  // caçando, os braços ficam sempre para a frente, para agarrar (10/dez, a pedido): parada, virando ou chegando
+  // (correndo, quem manda é a corrida, que já os estica)
+  if (e.caca && !golpe) {
+    const G = MOV.agarra, c0 = MOV.corrida, f = G.forca * (1 - wk * Math.max(0, Math.min(1, (corre - c0.de) / (1 - c0.de))))
+    T.a.forEach((B, k) => {
+      const tr = Math.sin(A.t * 2.3 + k * 1.9), unha = Math.max(0, Math.sin(A.t * 3.1 + k * 2.4))
+      B.x = lerp(B.x, -T.lean - G.braco + tr * 0.07, f); B.z = lerp(B.z, 0.22, f); B.el = lerp(B.el, -0.4 + tr * 0.12, f)
+      B.wr = lerp(B.wr, 0.35 - 0.4 * unha, f); B.curl = lerp(B.curl, 0.1 + 0.4 * unha, f); B.sp = lerp(B.sp, 1, f)
+    })
   }
   // passando pela porta: abaixa, curva, a cabeça levanta para olhar e a mão direita segura o batente
   // o golpe: a pose dele por cima e o quanto ela avança
@@ -135,8 +167,39 @@ export function animarMae(m: Mae, e: EstadoMae, dt: number): { avanca: number; y
   else if (wk < 0.3 && porta < 0.3 && !golpe && Math.random() < dt * E.chance) A.estaloT = E.dura
   A.estalo = A.estaloT > 0 ? E.giro : damp(A.estalo, 0, E.volta, dt)
   aplicarPose(m, m.pose, A.estalo)
+  // o agarrão: os braços miram um ponto à frente dela, na altura das pernas de quem está lá, e o antebraço estica até
+  // ele (a mão desfaz a escala para não esticar junto). A pose só chega perto: em 15 m, um grau de erro vira metros
+  const est = golpe ? esticado(golpe) : 0
+  if (est > 0.02) {
+    const G = GOLPE.agarrar, yaw = m.root.rotation.y, longe = G.ombro + est
+    m.root.updateMatrixWorld(true)
+    for (const b of m.bracos) {
+      _alvo.set(m.root.position.x + Math.sin(yaw) * longe + Math.cos(yaw) * b.s * G.abre, m.root.position.y + G.altura, m.root.position.z + Math.cos(yaw) * longe - Math.sin(yaw) * b.s * G.abre)
+      const d = _alvo.sub(b.up.getWorldPosition(_ombro)), dist = d.length()
+      b.up.quaternion.setFromUnitVectors(BAIXO, d.normalize().applyQuaternion(b.up.parent!.getWorldQuaternion(_q).invert()))
+      b.fo.rotation.set(0, 0, 0); b.hd.rotation.set(0, 0, 0)
+      const k = Math.max(1, (dist - b.fo.position.length() - G.mao) / m.base.antebraco)
+      b.fo.scale.y = k; b.hd.scale.y = 1 / k
+    }
+  } else for (const b of m.bracos) { b.fo.scale.y = 1; b.hd.scale.y = 1 }
   A.preta = damp(A.preta, e.fase4 ? 1 : 0, 3 / EFEITOS.fase4.escurece, dt)
   animarRostoMae(m, e.expressao ?? expressaoDe(m, !!e.caca), A.estaloT > 0, dt, A.preta)
+
+  // as mãos do filho (o engolir): saem da boca, miram o agente e esticam até ele; fora disso, escondidas lá dentro
+  const F = doFilho(golpe), f = m.rosto.filho
+  if (F.sai > 0.001 && e.alvo) {
+    m.mandibula.rotation.x = Math.max(m.mandibula.rotation.x, 0.85) // a boca escancarada
+    m.root.updateMatrixWorld(true)
+    const E = GOLPE.engolir
+    f.forEach((b, i) => {
+      // cada mão num ombro dele (um pouco para o lado dela)
+      const yaw = m.root.rotation.y, lado = (i === 0 ? -1 : 1) * E.ombros
+      const d = _alvo.copy(e.alvo!).add(_ombro.set(Math.cos(yaw) * lado, 0, -Math.sin(yaw) * lado)).sub(b.getWorldPosition(_ombro)), dist = d.length()
+      b.quaternion.setFromUnitVectors(FRENTE, d.normalize().applyQuaternion(b.parent!.getWorldQuaternion(_q2).invert()))
+      const k = Math.max(0.05, (dist * F.sai - E.mao) / E.braco), s = Math.min(1, F.sai * 3) // saindo, ainda pequenas
+      b.scale.set(s, s, k); m.rosto.filhoMao[i].scale.set(1, 1, 1 / k)
+    })
+  } else for (const b of f) b.scale.setScalar(0.001)
 
   // ---------- as pernas: dobram para os pés ficarem no chão quando o quadril desce; andando, passos curtos ----------
   const L1 = m.base.coxa, L2 = m.base.canela, h = Math.max(0.3, Math.min(L1 + L2 - 1e-4, L1 + L2 + m.pose.cur.hy))
@@ -145,8 +208,8 @@ export function animarMae(m: Mae, e: EstadoMae, dt: number): { avanca: number; y
   // passo: só o passo do andar (< 0 = a perna à frente); é ele que empurra a saia, não a dobra de abaixar nem a de ajoelhar
   const passo = [0, 0]
   m.pernas.forEach((P, i) => {
-    const ph = g + (P.s > 0 ? Math.PI : 0), anda = -MOV.andar.pernas * wk * Math.sin(ph)
-    const th = -a1 + anda, kn = dobra + MOV.andar.joelho * wk * Math.max(0, Math.cos(ph))
+    const ph = g + (P.s > 0 ? Math.PI : 0), anda = -MOV.andar.pernas * wk * lg * Math.sin(ph)
+    const th = -a1 + anda, kn = dobra + MOV.andar.joelho * wk * lg * Math.max(0, Math.cos(ph))
     // de joelhos: a coxa quase em pé, a canela deitada para trás, o pé esticado (em vez de agachar com os pés no chão)
     const j = ajoelha, thJ = th + (-0.12 - th) * j, knJ = kn + (1.62 - kn) * j
     P.coxa.rotation.set(thJ, 0, 0); P.canela.rotation.set(knJ, 0, 0); P.pe.rotation.set(-(thJ + knJ) * (1 - j) + 1.3 * j, 0, 0)

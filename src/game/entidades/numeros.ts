@@ -12,7 +12,13 @@ export const VISTA = { gralha: 9, mestre: 14, mae: 12, larga: 28 }
 export const FOCO = { perto: 100, dano: 1, esquece: 4, folga: 0.15, minimo: 2, cada: 0.25, escondido: 0.5 }
 
 // a música da perseguição: segura `segura` s depois que a última caçadora parou (não corta no meio de um susto)
-export const MUSICA = { segura: 3 }
+// a música de terror da Mãe (audio/terror.ts): começa com ela a `longe` m e chega ao máximo a `perto` m; em outro andar
+// (andar = m de altura) vale só `outroAndar` disso
+export const MUSICA = { segura: 3, longe: 28, perto: 3, andar: 2.5, outroAndar: 0.35 }
+
+// os passos da Mãe correndo tremem a tela: corre = acima dessa velocidade (m/s); forca = o tremor encostada (m);
+// longe = até onde se sente (m); dura = s de cada pisada
+export const PISADA = { corre: 2.2, forca: 0.035, longe: 9, dura: 0.16 }
 
 // o Mestre caçando: vira = o quanto ele vira por s para o agente (rad/s); raio = o tamanho dele contra as paredes (m);
 // descanso = s entre uma mordida e outra; folgaMordida = a mordida pega até um tico além do alcance (m, o bote avança);
@@ -21,16 +27,22 @@ export const MUSICA = { segura: 3 }
 // do modelo (enemies/mestre/numeros.ts: CORRIDA, MORDIDA)
 export const MESTRE = { vira: 5, raio: 0.45, descanso: 1.4, folgaMordida: 0.6, volta: 2, freia: 0.9, mira: 0.5, encosta: 1 }
 
-// a Mãe caçando (os golpes e os tempos deles são os do modelo: enemies/mae/numeros.ts, GOLPE): anda = m/s atrás do agente
-// (o andar dela é 0,95; caçando, mais depressa); vira = rad/s; freia = de lado mais que isso (rad), vira antes de andar;
-// mira = de frente até isso (rad), ela ataca; garra = a essa distância (m) começa a sequência de garradas; aproxima = até
-// essa, chega aos trancos; cargaDe = entre essas distâncias (m), dá a carga; cargaPrimeira e cargaCada = s até a primeira
-// carga depois do grito e entre uma e outra; corte = s em que a garra pega depois do aviso; encosta = não chega mais perto
+// a Mãe (os golpes e os tempos deles são os do modelo: enemies/mae/numeros.ts, GOLPE; o andar pela casa, NAVEGA de lá):
+// as velocidades (m/s; o agente anda a 2,4 e corre a 4,6: docs/mae-perseguidora.md): patrulha = andando pela casa (o andar
+// do modelo), vai = indo ver um barulho, caca = atrás do agente (10/dez: quase a corrida dele, como o Carniceiro: só escapa quebrando a
+// linha de visão ou fechando uma porta); bote = com o braço erguido ela acelera em cima dele (m/s) até o corte; erra =
+// s parada depois de errar a sequência (ele fugiu);
+// portaAbre = s para ela abrir uma porta (devagar, rangendo); vira = rad/s; freia = de lado mais que isso (rad), vira antes de andar;
+// mira = de frente até isso (rad), ela ataca; garra = a essa distância (m) começa a sequência de garradas (o bote cobre o resto); agarraDe = entre essas distâncias (m), dá o agarrão (grita e estica os braços: GOLPE.agarrar); agarraPrimeira e agarraCada = s até o primeiro
+// agarrão depois do grito e entre um e outro; puxaEspera = s segurando o agente antes de puxar; puxa = a que velocidade o arrasta (m/s); pes = os pés dele ficam a isso (m) à frente
+// do corpo; danoAgarra = o que o agarrão fere em quem não dá para arrastar (o outro jogador, a dois); solta = o dano que ele tem que causar para ela largar (e cair atordoada); soltaPistola = quanto vale o tiro da pistola nisso; engole = chegou a isso (m), acabou; direto = vendo o agente mais perto que isso (m), ela vai reto nele em vez de
+// seguir a grade (vira enquanto anda, e o ataque sai sem demora); corte = s em que a garra pega depois do aviso; encosta = não chega mais perto
 // que isso do agente (m); foge = o agente se afastou isso além da garra, a sequência para (m); perde = s sem ver o agente
-// até ela desistir; raio = o tamanho dela contra as paredes (m); volta = m/s voltando para o lugar dela; o dano
-// (docs/jogo.md: garrada 25, carga 35); vida = a vida escondida (o tiro tira: a pistola 3, a escopeta 10 por bago);
+// até ela desistir; raio = o tamanho dela contra as paredes (m); o dano
+// (10/dez, a pedido, bem mais perigosa na perseguição: garrada 40, carga 60, de 100 de vida; na luta do berçário,
+// docs/jogo.md, continuam 25 e 35); vida = a vida escondida (o tiro tira: a pistola 3, a escopeta 10 por bago);
 // zerada, ela cai atordoada (6 s: ESTADO.atordoada) e levanta com ela cheia
-export const MAE = { anda: 2.1, vira: 4, freia: 1, mira: 0.45, garra: 1.5, aproxima: 3.5, cargaDe: [5, 10], cargaPrimeira: 2, cargaCada: 7, corte: 0.2, encosta: 0.9, foge: 1, perde: 6, raio: 0.4, volta: 0.95, danoGarra: 25, danoCarga: 35, vida: 300 }
+export const MAE = { patrulha: 0.95, vai: 1.8, caca: 4.3, bote: 5.6, erra: 0.4, portaAbre: 1.2, vira: 4.5, freia: 1, mira: 0.45, garra: 2.4, direto: 6, agarraDe: [3.5, 15], agarraPrimeira: 2.5, agarraCada: 8, corte: 0.2, encosta: 0.9, foge: 1, perde: 12, raio: 0.4, danoGarra: 40, danoAgarra: 60, puxaEspera: 1, puxa: 1.5, pes: 0.85, solta: 100, soltaPistola: 3, engole: 1.4, vida: 500 }
 
 // a luz da lamparina (player/lamparina.ts) nos fantasmas: ergue = a partir de quanto erguida o feixe vale (0..1); corpo =
 // a meia largura do corpo (m: o feixe pega mesmo com só um pedaço dele dentro)

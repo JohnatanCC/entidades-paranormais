@@ -11,7 +11,12 @@ export interface Jogador {
   nome: string
   p: THREE.Vector3
   pode: () => boolean
-  ferir: (dano: number, de: THREE.Vector3) => boolean
+  ferir: (dano: number, de: THREE.Vector3, sempre?: boolean) => boolean
+  /** agarrado pela Mãe e arrastado até `ate` (null = solto); só quem joga aqui tem (o outro jogador, a dois, ainda não) */
+  puxar?: (ate: THREE.Vector3 | null, vel?: number) => void
+  avisar?: (texto: string) => void
+  /** devorado pela Mãe: a cena de ser engolido (boca = dentro da boca dela, de = ela; os dois vivos, no mundo) e a morte */
+  devorar?: (boca: THREE.Vector3, de: THREE.Vector3) => void
   lamparina: { ergue: number; pos: THREE.Vector3; dir: THREE.Vector3 } | null
   /** está caído (a dois, esperando ser levantado) */
   caido?: () => boolean

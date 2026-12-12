@@ -57,7 +57,9 @@ Uma etapa por vez, na ordem em que o jogador vê. Cada uma termina numa versão 
    **captura** (`src/game/capture/`, ainda não existe): a poça e **a lamparina**, que é a armadilha reformulada (17/nov:
    na cintura, acesa; erguida, ilumina a frente e absorve o fantasma; `docs/cap2-sombra.md`, "A lamparina").
    **Decidir antes:** se a lamparina entra numa etapa própria antes da luta (ela já ilumina a mansão), e como a Mãe é
-   absorvida (a poça continua?).
+   absorvida (a poça continua?). **Uma opção para o visual** (10/dez, do small-magic, onde o boss vira pó no fim): o
+   corpo dela se desfazendo de cima para baixo, com a borda irregular, puxado para a lamparina (um uniform e algumas
+   linhas no shader do material dela; é a captura, não uma animação de morte).
 7. **O fim e o salvar.** O que acontece depois da captura (um relatório e "continua…"), e o progresso salvo entre as partes
    (no navegador: o capítulo 0, a mansão, o berçário), para quem fechar a página não recomeçar do zero.
 8. **O menu de cada capítulo.** O menu lê o progresso salvo e mostra o capítulo mais adiantado (a música e o fundo dele).
@@ -76,6 +78,18 @@ A lista vai sendo preenchida enquanto a fase A é jogada. O que já se sabe:
 - **Testar com 3 a 5 pessoas** que nunca jogaram, sem explicar nada, e anotar onde elas travam ou desistem.
 - O desempenho num PC fraco e num notebook (o nível Baixo precisa ficar liso; `TesteDesempenho` nas configurações).
 - O menu, as configurações, trocar as teclas.
+- **O som** (10/dez, avaliado a partir do som do small-magic, que é feito em camadas):
+  - **Abafar o mundo nos golpes fortes:** o grito e a garrada da Mãe e o golpe no agente abafam tudo por um instante
+    (e o ouvido fica abafado, sem agudos, voltando devagar). Um ganho e um filtro na cadeia de `src/audio/sintese.ts`,
+    antes do compressor, e uma função `abafar(quanto, duracao)` chamada pelos `sons.ts`; a música de terror
+    (`audio/terror.ts`) não abafa. Pequeno: pode entrar já na etapa 5 da fase A, que mexe nesses sons.
+  - **Variar os repetidos:** conferir os passos (do Matheus e da Mãe), os tiros e os estalos, para nenhum soar duas vezes
+    igual (a altura e o começo sorteados; a maior parte dos `sons.ts` já sorteia). Uma revisão, não uma etapa.
+  - **Gravações por cima da síntese, menor:** primeiro o desenvolvedor ouve os sons de agora e diz quais estão pobres;
+    só esses ganham uma gravação curta por cima (uns 10 a 15 arquivos `.ogg`, 1 a 2 MB: um impacto grave, a madeira
+    rangendo, o vento lá fora), com a síntese continuando embaixo (sem as gravações, o jogo soa igual). Os pacotes
+    gratuitos Sonniss GDC deixam usar no jogo publicado, mas não pôr os arquivos no repositório: uma pasta fora do git e
+    o crédito na página do itch. Cortar pede o ffmpeg.
 
 ## Fase C: a versão web
 
@@ -121,6 +135,12 @@ escolhe): quantas pessoas jogaram, quantas seguiram a página e quantos vídeos 
 - **O celular:** os controles de toque (a camada `input/` já foi pensada para isso).
 - **O teste online** (dois jogadores, o Matheus e a Lara, um de host): um teste de desenvolvedor, já feito (Modo desenvolvedor → Teste online), em
   `docs/teste-online.md`.
+- **Animações gravadas, só nas pessoas e nas cenas** (10/dez, avaliado a partir do small-magic): os gestos da Lara, do
+  Nicolas e do Victor vindos de clipes (Quaternius, livre; o Mixamo não pode ir no repositório), redirecionados para o
+  nosso esqueleto (cada osso gira, no mundo, o quanto o de origem gira a partir da pose em T) e misturados com as camadas
+  em código (o pé no chão, a mira). **Os fantasmas continuam em código:** o movimento travado e errado é o terror. Testar
+  antes se um clipe realista combina com o corpo em blocos. Umas 2 a 3 etapas. Mais longe: o golpe feito uma vez no
+  Blender, corrigido e salvo pronto quadro a quadro (com o espelho de graça), como os golpes do Hyperion do small-magic.
 
 ## Em aberto
 

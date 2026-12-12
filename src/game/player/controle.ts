@@ -21,11 +21,12 @@ export interface Jogador {
   mira: boolean // mirando (quem joga diz, antes do passo)
   caido: number // s desde que caiu (−1 = em pé): não anda, não corre, não esquiva
   preso: boolean // engolido (o Devora almas): não anda, não corre, não esquiva (quem joga diz)
+  puxado: boolean // agarrado pela Mãe: no chão, arrastado pelas pernas; não anda nem esquiva, mas mira e atira (quem joga diz)
   lento: number // 0..1: o quanto anda mais devagar (a gosma do Devora; quem joga diz)
 }
 
 export function novoJogador(x: number, y: number, z: number, yaw = 0): Jogador {
-  return { x, y, z, vx: 0, vz: 0, vy: 0, yaw, folego: AGENTE.folego, folegoTravado: false, folegoParado: 0, corrida: 0, esquiva: -1, esquivaDir: [0, 1], esquivaRecarga: 0, velocidade: 0, mira: false, caido: -1, preso: false, lento: 0 }
+  return { x, y, z, vx: 0, vz: 0, vy: 0, yaw, folego: AGENTE.folego, folegoTravado: false, folegoParado: 0, corrida: 0, esquiva: -1, esquivaDir: [0, 1], esquivaRecarga: 0, velocidade: 0, mira: false, caido: -1, preso: false, puxado: false, lento: 0 }
 }
 
 const ang = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)) // −π..π
@@ -33,13 +34,13 @@ const amortece = (de: number, para: number, k: number, dt: number) => de + (para
 
 /** Um passo do controle. camYaw: para onde a câmera olha (a frente da câmera é (sin, cos)). */
 export function passoJogador(p: Jogador, a: Acoes, camYaw: number, m: Mundo, dt: number) {
-  const [ix, iz] = p.caido >= 0 || p.preso ? [0, 0] : a.mover()
+  const [ix, iz] = p.caido >= 0 || p.preso || p.puxado ? [0, 0] : a.mover()
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw)
   // o desejo de andar no chão: frente da câmera × iz + direita da câmera × ix
   let wx = fx * iz - fz * ix, wz = fz * iz + fx * ix
   const wl = Math.hypot(wx, wz)
   if (wl > 1) { wx /= wl; wz /= wl }
-  const ocupado = p.esquiva >= 0 || p.caido >= 0 || p.preso
+  const ocupado = p.esquiva >= 0 || p.caido >= 0 || p.preso || p.puxado
 
   // correr gasta fôlego; acabou, trava até recuperar 2 s
   const corre = a.correr() && wl > 0.1 && !p.folegoTravado && p.folego > 0 && !ocupado && !p.mira

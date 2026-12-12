@@ -17,7 +17,7 @@ import { multiplicadorDano } from '../tempo'
 /** atravessa: a bala passa por ele (avisa que acertou e segue: o Mestre, que é sombra) */
 /** acerta devolve true quando o tiro decidiu (estourou o inimigo ou deixou o fantasma fraco): a mira marca diferente. */
 /** dono: quem tem várias caixas (o Devora, o Manto, o Asa do terror) marca todas com ele: a explosão pega cada um uma vez só */
-export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3) => boolean | void; atravessa?: boolean; dono?: object }
+export interface Alvejavel { c: THREE.Vector3; m: THREE.Vector3; acerta: (dano: number, ponto: THREE.Vector3, dir: THREE.Vector3, arma?: ArmaDeTiro) => boolean | void; atravessa?: boolean; dono?: object }
 /** p está dentro da caixa do alvo? */
 export const dentro = (a: Alvejavel, p: THREE.Vector3) => Math.abs(p.x - a.c.x) < a.m.x && Math.abs(p.y - a.c.y) < a.m.y && Math.abs(p.z - a.c.z) < a.m.z
 type ArmaDeTiro = 'pistola' | 'escopeta' | 'besta'
@@ -126,8 +126,8 @@ export function passoBalas(B: Balas, dt: number, m: Mundo, alvos: Alvejavel[], I
       _p.copy(b.p).addScaledVector(b.v, dt / passos)
       // um alvo (o primeiro que a bala atravessa)
       const alvo = alvos.find((a) => a !== b.passou && dentro(a, _p))
-      if (alvo?.atravessa) { b.passou = alvo; alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone()) } // passa por ele e segue
-      else if (alvo) { b.viva = false; const decidiu = !!alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone()); faiscas(I, _p, _n.copy(_dir).negate(), TIRO[b.arma].cor, 3); aoBater?.(_p, b.arma, true, decidiu); break }
+      if (alvo?.atravessa) { b.passou = alvo; alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone(), b.arma) } // passa por ele e segue
+      else if (alvo) { b.viva = false; const decidiu = !!alvo.acerta(BALA[b.arma].dano * vale, _p.clone(), _dir.clone(), b.arma); faiscas(I, _p, _n.copy(_dir).negate(), TIRO[b.arma].cor, 3); aoBater?.(_p, b.arma, true, decidiu); break }
       // o chão (onde tem: no mapa sem chão, o vazio não para a bala), o teto e as caixas (paredes, portas, objetos)
       if (bateNoMundo(m, _p, _n)) { b.viva = false; faiscas(I, _p, _n, TIRO[b.arma].cor); marca(I, _p, _n); aoBater?.(_p, b.arma, false, false); break }
       b.p.copy(_p); b.dist += total / passos

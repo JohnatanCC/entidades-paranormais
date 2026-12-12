@@ -17,6 +17,7 @@ export interface PortaViva {
   aberta: boolean
   lado: 'a' | 'b' // para que lado a folha abre (como Opening.lado)
   ang: number // 0 = fechada, 1 = aberta (a animação)
+  tempo?: number // s para abrir (a Mãe abre devagar); sem ele, PORTA.tempo
 }
 export type PortasVivas = Map<string, PortaViva>
 
@@ -28,7 +29,7 @@ export function novasPortas(m: Mundo): PortasVivas {
 }
 
 /** O ponto da linha da porta mais perto de (x, z) e a distância até ele. */
-function maisPerto(o: Opening, x: number, z: number) {
+export function maisPerto(o: Opening, x: number, z: number) {
   const qx = o.axis === 'x' ? Math.min(o.x + o.width, Math.max(o.x, x)) : o.x
   const qz = o.axis === 'z' ? Math.min(o.z + o.width, Math.max(o.z, z)) : o.z
   return { qx, qz, d: Math.hypot(x - qx, z - qz) }
@@ -91,8 +92,24 @@ export function usarPorta(m: Mundo, v: PortasVivas, o: Opening, x: number, z: nu
   return null
 }
 
-/** Anda a animação das folhas. */
-export function animarPortas(v: PortasVivas, dt: number) {
-  const passo = dt / PORTA.tempo
-  for (const p of v.values()) p.ang = p.aberta ? Math.min(1, p.ang + passo) : Math.max(0, p.ang - passo)
+/** Abre a porta devagar (a Mãe, docs/mae-perseguidora.md): a folha vai para longe de (x, z) em `tempo` s, e a
+ *  colisão só libera quando ela passa da metade (animarPortas), para ninguém atravessar a folha. false = trancada
+ *  (ou a parede rachada, que não abre: quebra). */
+export function abrirPorta(v: PortasVivas, o: Opening, x: number, z: number, tempo: number): boolean {
+  const viva = v.get(o.id)
+  if (!viva || o.estado === 'trancada' || o.door === 'rachada') return false
+  if (viva.aberta) return true
+  viva.lado = ladoDe(o, x, z) === 'a' ? 'b' : 'a'
+  viva.aberta = true; viva.tempo = tempo
+  return true
+}
+
+/** Anda a animação das folhas. Com o mundo, a porta aberta devagar libera a passagem quando passa da metade. */
+export function animarPortas(v: PortasVivas, dt: number, m?: Mundo) {
+  for (const [id, p] of v) {
+    const passo = dt / (p.aberta ? p.tempo ?? PORTA.tempo : PORTA.tempo)
+    p.ang = p.aberta ? Math.min(1, p.ang + passo) : Math.max(0, p.ang - passo)
+    if (!p.aberta) p.tempo = undefined
+    else if (m && p.ang > 0.5 && !m.abertas.has(id)) m.abertas.add(id)
+  }
 }

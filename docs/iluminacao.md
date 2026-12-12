@@ -212,6 +212,18 @@ Limites: a lâmpada "falhando" entra como acesa (a luz indireta não pisca); for
 
 Fora da numeração, já feito: **o céu da noite** ✅ (11/nov). Ficaram para depois: a aurora, as nuvens e as silhuetas no horizonte.
 
+**Ideias do small-magic** (10/dez, avaliadas; lá a luz é pintada à mão no shader, com o sol quente, o céu azul e o ar
+azul que empalidece o longe; o grosso disso já temos: a neblina com cor, o preenchimento frio, o tom das sombras):
+- **A neblina que clareia na direção da lua** (fora de casa): o céu e a neblina um pouco mais claros perto da lua.
+  Algumas linhas no shader da neblina. Na fase B se o exterior parecer chapado; senão, no cemitério do capítulo 2.
+- **O automático** (conferir na fase B, com o `/desempenho`): **guardar o nível encontrado** para a próxima visita (hoje
+  ele mede de novo a cada vez) e, no Médio, **refazer as sombras a cada 2 ou 3 quadros** em vez de todo quadro.
+- **As marcas pintadas no chão** (depois do itch): o ectoplasma, o Luto da Mãe, as marcas de tiro e a gosma escritos
+  numa textura do chão que o jogo reescreve (fora do mapa: o formato não muda), em vez de objetos. Pede uma peça nova no
+  shader do chão de todo o cenário, e a mansão tem andares.
+- **Não trazer:** a luz pintada à mão em todo material (trocaria a luz assada, as sombras, o relevo e o bloom, já
+  prontos e medidos).
+
 ## Limites conhecidos
 
 - A ambientação é uma só para a tela inteira (a de onde o agente está): olhando de fora para dentro por uma porta, o

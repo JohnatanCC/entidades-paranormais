@@ -27,6 +27,15 @@ do gerador precisa permitir uso comercial).
 Na mansão a Mãe é imortal e persegue o agente (como o Mr. X do Resident Evil 2). Esta música avisa que ela está perto:
 o jogador ouve antes de ver.
 
+**A música da Mãe agora é sintetizada (10/dez):** no agarrão ela ganha um modo próprio, mais tenso (as cordas que
+sobem, os golpes graves, o tique, o silêncio quando ela engole).
+ `src/audio/terror.ts`, um terror que cresce com a distância e explode
+na caça (`docs/mae-perseguidora.md`). A `tensao.mp3` e a `perseguicao-mae.mp3` não tocam mais; o que segue descreve a
+faixa antiga.
+
+**Atenção (10/dez):** a Mãe não cantarola mais: na patrulha ela chora baixo e sussurra (`docs/mae-perseguidora.md`). A
+música continua com a cantiga até o desenvolvedor decidir se refaz.
+
 **A ideia:** ela usa **a cantiga de ninar da Mãe**, a mesma que ela cantarola na patrulha (`src/game/enemies/mae/sons.ts`,
 em lá menor). O jogador ouve a cantiga ao longe e, quando ela o acha, a mesma melodia vira perseguição.
 A melodia, em duas frases de 5 notas (a última de cada frase é longa):

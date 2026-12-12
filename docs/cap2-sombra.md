@@ -224,6 +224,10 @@ e o pano.
   pano rasgando e as três Gralhas grasnando juntas.
 - **Os volumes** (`provas.sonsDemonios()`, que agora mede também a Gralha e o Mestre): o grito é o mais forte (rms
   0,108, como a investida do Devora almas); a respiração, o osso e o manto ficam baixos (0,007 a 0,013).
+- **O eco do cemitério** (10/dez, ideia do som do small-magic): a céu aberto, o eco de cômodo de madeira não serve. Um
+  segundo eco, **distante**: o som volta uns 0,7 s depois, abafado (sem agudos), e volta de novo mais fraco; cada som
+  escolhe quanto manda para ele (o grito do Mestre muito, um passo quase nada). Um atraso e um filtro em
+  `src/audio/sintese.ts`, ligado só no mapa do cemitério.
 
 ## A Angústia
 
@@ -237,6 +241,12 @@ mais forte e afasta a sombra, abrindo caminho.
 mapa do capítulo 2 nascendo de uma cópia do do capítulo 1 (o que o criador de mapas já faz), com a Sombra começando no
 **porão**, que a porta emperrada do capítulo 1 (`docs/mansao-cap1.md`) abriria. Os corredores da mansão que ficam servem
 agora de passagem. **Os detalhes do mapa vão ser pensados de novo.**
+
+**A grama do cemitério** (10/dez, ideia do small-magic): as folhas não são plantadas no mapa; um ladrilho de folhas se
+repete em volta da câmera, cada folha lê da placa de vídeo a altura, a cor e o vento do ponto onde caiu e rareia na
+sua própria distância (sem linha onde a grama acaba), e se afasta de quem passa (o agente, a Sombra). Lá são 750 mil
+folhas, pesado demais: aqui, **muito menos folhas e bem mais largas, só no Médio e no Alto** (no Baixo, só o chão
+pintado). Também a neblina que clareia na direção da lua (`docs/iluminacao.md`).
 
 ## A lamparina (vale para o jogo todo; feita em 18/nov, menos a captura)
 

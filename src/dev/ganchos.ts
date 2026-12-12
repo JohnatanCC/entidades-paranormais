@@ -20,5 +20,10 @@ export const ganchos: {
   /** O foco das entidades do Testar: quem cada uma caça e a ameaça de cada jogador (entidades/foco.ts). */
   foco?: () => { quem: string; estado: string; alvo: string | null; ameaca: Record<string, number> }[]
   /** Os espectrais do Testar (entidades/Espectrais.tsx): o que cada caixa (e cada Devora espectros) já fez e o estado de cada espectral. */
+  /** A grade de passos do Testar (world/grade.ts), montada pelas entidades, e quanto levou para montar (ms). */
+  grade?: { g: import('../game/world/grade').Grade; ms: number }
+  /** Leva a primeira Mãe do Testar até (x, z) no andar dado, pela grade (null devolve ela ao cérebro). */
+  levarMae?: (x: number | null, z?: number, andar?: number) => string
+  agarrao?: () => string
   caixas?: () => { caixa: string; usadas: number; vivos: number; recarga: number[]; espectrais: { tipo: string; estado: string; vida: number; dist: number }[] }[]
 } = {}

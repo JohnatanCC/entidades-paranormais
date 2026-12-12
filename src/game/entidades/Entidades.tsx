@@ -9,9 +9,9 @@
 //     o lugar dele; as Gralhas do corvo, longe demais, se desfazem. Tiro não faz nada nele (o maior é capturado, não
 //     morto): a bala passa por ele e ele "falha" (mestre/glitch.ts), sem parar; levar tiro parado o acorda. O que o afasta
 //     é a luz: no feixe da lamparina erguida (sem parede no meio), ele se cobre e recua; fora dela, volta a caçar.
-//   Mãe: parada no ponto, cantarolando e procurando; viu o agente, para, vira para ele e grita; depois caça andando atrás
+//   Mãe: parada no ponto, chorando baixo e procurando; viu o agente, para, vira para ele e grita; depois caça andando atrás
 //     dele. A meia distância, de frente, às vezes dá a carga (agacha, guincha e dispara em linha reta); chegando perto,
-//     a sequência: aproxima aos trancos, três garradas (a última fica mais) e fica exausta (a janela para atirar). Longe
+//     a sequência: corre frenética até perto, o bote (ergue o braço já acelerando em cima dele), três garradas (a última fica mais) e fica exausta (a janela para atirar). Longe
 //     demais, volta para o lugar dela. Na mansão ela é imortal (docs/jogo.md): o tiro tira uma vida que não aparece (a
 //     barra só aparece na luta do chefe); zerada, ela cai atordoada e, quando levanta, a vida volta cheia e ela continua
 //     (sempre uma ameaça no mapa). Levar tiro parada a acorda. A patrulha, a escuta e o abaixar nas portas vêm com a etapa
@@ -25,8 +25,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { escalaInimigos } from '../tempo'
 import * as THREE from 'three'
 import { faixaAtual, musica, type Faixa } from '../../audio/musica'
+import { pararTerror, terror } from '../../audio/terror'
 import { KIND_ENTIDADE } from '../../maps/entidades'
-import type { Chunk } from '../../maps/types'
+import { LEVEL_H, type Chunk } from '../../maps/types'
 import { estourar, novoEstouro, passoEstouro } from '../enemies/estouro'
 import { animarGralha, atacar, estourarGralha, ferir as ferirGralha, pousar } from '../enemies/gralha/animacao'
 import { novosEfeitosGralha, passoEfeitosGralha } from '../enemies/gralha/efeitos'
@@ -35,9 +36,11 @@ import { montarGralha, type Gralha } from '../enemies/gralha/modelo'
 import { ATAQUE } from '../enemies/gralha/numeros'
 import { ouvirGralha } from '../enemies/gralha/sons'
 import { andarNoMundo, girarPara } from '../enemies/luta'
+import { encurtar, esticado } from '../enemies/mae/golpes'
 import { animarMae, golpear } from '../enemies/mae/animacao'
 import type { NomeGolpe } from '../enemies/mae/golpes'
 import { montarMae, type Mae } from '../enemies/mae/modelo'
+import { andarSuave, navegar, novaRota, type Jeito, type Rota } from '../enemies/mae/navegar'
 import { GOLPE } from '../enemies/mae/numeros'
 import { pararSonsMae } from '../enemies/mae/sons'
 import { animarMestre, cobrir, correr, gritar, morder } from '../enemies/mestre/animacao'
@@ -52,14 +55,16 @@ import { tremerDe } from '../player/tremor'
 import { piscar, soltarGolpe } from '../../render/golpe'
 import type { AgenteNaFase } from '../Testar'
 import type { Alvejavel } from '../weapons/bala'
-import { alcanceCamera } from '../world/colisao'
+import { alcanceCamera, chaoEm } from '../world/colisao'
+import { montarGrade, type Grade } from '../world/grade'
+import { maisPerto, type PortasVivas } from '../world/portas'
 import type { Conexao } from '../rede/conexao'
 import { RITMO, SEGUE } from '../rede/numeros'
 import { r2, type AcaoEntidade, type Msg, type QualEntidade } from '../rede/mensagens'
 import { ameaca, bateu, focar, novoFoco, type Foco, type Jogador } from './foco'
 import { ganchos } from '../../dev/ganchos'
 import { naLuz } from './luz'
-import { MAE, MESTRE, MUSICA, VISTA } from './numeros'
+import { MAE, MESTRE, MUSICA, PISADA, VISTA } from './numeros'
 
 /** Uma Gralha: onde ela pousa (as do corvo não pousam: se desfazem), o modelo, a caçada (null = parada), a caixa do tiro
  *  e o foco (quem ela caça). */
@@ -75,15 +80,19 @@ interface MestreVivo {
  *  se o golpe em curso já pegou o agente (cada golpe pega uma vez) e onde ela o viu por último. */
 interface MaeViva {
   casa: THREE.Vector3; vira: number; m: Mae
-  estado: 'espera' | 'grito' | 'caca' | 'volta'; fila: NomeGolpe[]; carga: number; pegou: object | null
+  estado: 'espera' | 'grito' | 'caca' | 'volta'; fila: NomeGolpe[]; carga: number; pausa: number; passoN: number; pegou: object | null
+  engole: boolean; boca: THREE.Vector3 // devorando o agente (o golpe engolir) e o ponto dentro da boca dela (no mundo, vivo)
+  puxa: number // arrastando o agente pelas pernas: o dano que já levou dele (−1 = não está); com MAE.solta, larga e cai atordoada
   visto: THREE.Vector3; semVer: number // onde viu o agente por último e há quantos s não vê
   vida: number; tonta: boolean; alvo: Alvejavel // a vida (escondida), se está atordoada e a caixa do tiro
   foco: Foco // quem ela caça
+  rota: Rota; chao: number; porta: number // o caminho pela grade, a altura dos pés e o quanto está passando por uma porta
+  levar: THREE.Vector3 | null // provas.levarMae: vai até lá e não pensa
 }
 /** A sequência de perto (docs/jogo.md, a fase 1 sem o Luto: na casa não tem poça). */
 const SEQUENCIA: NomeGolpe[] = ['garra_d', 'garra_e', 'garra_ultima_d', 'exausta']
 
-const _olho = new THREE.Vector3(), _peito = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3()
+const _olho = new THREE.Vector3(), _peito = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _alvoFilho = new THREE.Vector3()
 
 
 /** Vê o jogador? Perto e sem parede (nem porta fechada, nem móvel alto) no meio. */
@@ -96,7 +105,7 @@ function ve(j: Jogador, mundo: AgenteNaFase['mundo'], de: THREE.Vector3, alcance
 /** Vê algum jogador? O primeiro que ela vê (ou null). */
 const veAlguem = (fase: AgenteNaFase, de: THREE.Vector3, alcance: number) => fase.jogadores.find((j) => ve(j, fase.mundo, de, alcance)) ?? null
 
-export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: AgenteNaFase; rede?: Conexao }) {
+export function Entidades({ chunks, fase, rede, portas }: { chunks: Chunk[]; fase: AgenteNaFase; rede?: Conexao; portas: PortasVivas }) {
   const scene = useThree((s) => s.scene)
   const pontos = useMemo(() => chunks.flatMap((c) => c.points.filter((p) => p.kind === KIND_ENTIDADE)), [chunks])
   const E = useMemo(() => novosEfeitosGralha(), []), estouro = useMemo(() => novoEstouro(), [])
@@ -156,9 +165,15 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
     const maes = pontos.filter((p) => p.params?.tipo === 'mae').map((p): MaeViva => {
       const m = montarMae(), casa = new THREE.Vector3(...p.pos)
       m.root.position.copy(casa); m.root.rotation.y = ang(p)
-      const M: MaeViva = { casa, vira: ang(p), m, estado: 'espera', fila: [], carga: 0, pegou: null, visto: new THREE.Vector3(), semVer: 0, vida: MAE.vida, tonta: false, foco: novoFoco(), alvo: { c: new THREE.Vector3(), m: new THREE.Vector3(0.45, 1.15, 0.45), acerta: () => {} } }
-      M.alvo.acerta = (dano) => {
+      const M: MaeViva = { casa, vira: ang(p), m, estado: 'espera', fila: [], carga: 0, pausa: 0, passoN: -1, pegou: null, puxa: -1, engole: false, boca: new THREE.Vector3(), visto: new THREE.Vector3(), semVer: 0, vida: MAE.vida, tonta: false, foco: novoFoco(), rota: novaRota(), chao: casa.y, porta: 0, levar: null, alvo: { c: new THREE.Vector3(), m: new THREE.Vector3(0.45, 1.15, 0.45), acerta: () => {} } }
+      M.alvo.acerta = (dano, _p, _d, arma) => {
         if (pediu('m', M, dano)) return
+        // arrastando alguém: o tiro conta para soltar (a pistola vale mais: senão seriam 34 tiros); chegou, ela cai atordoada
+        if (M.puxa >= 0 && !M.tonta) {
+          piscar(m.root); ev('m', M, 'p')
+          if ((M.puxa += dano * (arma === 'pistola' ? MAE.soltaPistola : 1)) >= MAE.solta) { M.vida = 0; M.tonta = true; M.fila = []; golpeMae(M, 'atordoada') }
+          return
+        }
         if (M.tonta) return // caída, o tiro não tira mais nada (ela é imortal: só atordoa)
         piscar(m.root); ev('m', M, 'p')
         const quem = atirador()
@@ -172,8 +187,27 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
     return { gralhas, mestres, maes }
   }, [pontos, E])
   listas.current = { maes, mestres, gralhas }
+  // a grade de passos (world/grade.ts): montada uma vez por mapa, só se há Mãe nele
+  const grade = useMemo<{ g: Grade; ms: number } | null>(() => {
+    if (!maes.length) return null
+    const t = performance.now(), g = montarGrade(fase.mundo, chunks, MAE.raio)
+    return { g, ms: performance.now() - t }
+  }, [maes, fase, chunks])
+  /** O jeito de andar da Mãe na velocidade dada (a porta que ela abre, o outro vê). */
+  const jeitoMae = (M: MaeViva, vel: number): Jeito => ({
+    vel, vira: MAE.vira, freia: MAE.freia, raio: MAE.raio, y: M.chao, portaAbre: MAE.portaAbre,
+    abriu: (o) => { const r = redeRef.current, v = portas.get(o.id); if (r && v) r.enviar({ t: 'porta', id: o.id, aberta: true, lado: v.lado }) },
+  })
+  /** A Mãe anda até (x, y, z) pela grade; devolve como está indo. */
+  const irMae = (M: MaeViva, x: number, y: number, z: number, vel: number, dt: number) => {
+    if (!grade) return 'sem-caminho'
+    M.rota.destino.set(x, y, z)
+    const n = navegar(M.m.root, M.rota, grade.g, fase.mundo, portas, jeitoMae(M, vel), dt)
+    M.porta = n.porta
+    return n.como
+  }
   const retrato = useRef<Extract<Msg, { t: 'mundo' }> | null>(null), envio = useRef(0)
-  const musicaAntes = useRef<Faixa | null>(null), semCaca = useRef(0), tocando = useRef<Faixa | false>(false)
+  const musicaAntes = useRef<Faixa | null>(null), semCaca = useRef(0), tocando = useRef<Faixa | 'terror' | false>(false)
 
   // as provas (só no npm run dev): provas.foco() diz quem cada uma caça e a ameaça de cada jogador
   useEffect(() => {
@@ -187,8 +221,27 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
       ...mestres.map((M) => de('Mestre', M.estado, M.foco, M.m.root.position)),
       ...gralhas.filter((v) => !v.morta).map((v) => de('Gralha', v.g.anim.pousada ? 'pousada' : 'caca', v.foco, v.g.root.position)),
     ]
-    return () => { delete ganchos.foco }
-  }, [fase, maes, mestres, gralhas])
+    if (grade) ganchos.grade = grade
+    ganchos.levarMae = (x, z = 0, andar = 0) => {
+      const M = maes[0]; if (!M) return 'não há Mãe neste mapa'
+      if (x === null) { M.levar = null; return 'ok: ela volta a pensar' }
+      M.levar = new THREE.Vector3(x, andar * LEVEL_H, z); M.fila = []; cortarMae(M)
+      return 'ok: indo'
+    }
+    ganchos.agarrao = () => { // provas.agarrao: a primeira Mãe caçando, virada para o agente, solta o agarrão já
+      const M = maes[0]; if (!M) return 'não há Mãe neste mapa'
+      const a = fase.agente.root.position, r = M.m.root.position
+      M.levar = null; M.fila = []; M.estado = 'caca'; M.semVer = 0; M.pausa = 0; M.carga = MAE.agarraCada; M.pegou = null
+      M.m.root.rotation.y = Math.atan2(a.x - r.x, a.z - r.z); golpeMae(M, 'agarrar')
+      return `ok: a ${Math.hypot(a.x - r.x, a.z - r.z).toFixed(1)} m`
+    }
+    return () => { delete ganchos.foco; delete ganchos.grade; delete ganchos.levarMae; delete ganchos.agarrao }
+  }, [fase, maes, mestres, gralhas, grade])
+  // a Mãe no vão de uma porta: o agente não fecha em cima dela
+  useEffect(() => {
+    fase.ocupaPorta = (o) => maes.some((M) => o.level === Math.round(M.chao / LEVEL_H) && maisPerto(o, M.m.root.position.x, M.m.root.position.z).d < MAE.raio + 0.35)
+    return () => { fase.ocupaPorta = null }
+  }, [fase, maes])
 
   // tudo entra na cena; saindo do Testar, sai, cala e a música volta
   useEffect(() => {
@@ -206,6 +259,7 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
       const i = new Set(gralhas.map((v) => v.alvo)), lista = fase.alvos
       for (let k = lista.length - 1; k >= 0; k--) if (i.has(lista[k])) lista.splice(k, 1)
       if (tocando.current) { musica(musicaAntes.current); tocando.current = false } // saiu do Testar: a perseguição para
+      pararTerror()
     }
   }, [scene, E, estouro, gralhas, mestres, maes, fase])
 
@@ -226,13 +280,36 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
       M.carga = Math.max(0, M.carga - dt)
       // levantou da atordoada: a vida volta cheia
       if (M.tonta && g?.nome !== 'atordoada') { M.tonta = false; M.vida = MAE.vida }
-      if (M.estado === 'espera') {
+      M.porta = 0
+      if (g) M.rota.vel = 0 // golpeando, quem anda é o golpe: depois ela arranca de novo do parado
+      if (M.engole) { // devorando: só o golpe (a cena é do Testar); acabou, ela volta para casa
+        maeCacando = true
+        if (g?.nome !== 'engolir') { M.engole = false; M.estado = 'volta'; M.fila = [] }
+      } else if (M.puxa >= 0) {
+        // arrastando o agente pelas pernas (o agarrão pegou): os braços seguem até ele; segura um instante e puxa. Ele
+        // atira para se soltar (MAE.solta de dano: ela cai atordoada); se chegar nela, acabou (por enquanto ele cai: a
+        // cena de ser engolido é a próxima etapa)
+        maeCacando = true
+        if (g?.nome !== 'puxar' || !A.pode()) { M.puxa = -1; A.puxar?.(null); if (g?.nome === 'puxar') cortarMae(M) }
+        else {
+          girarPara(r, agente.x, agente.z, MAE.vira, dt)
+          g.alcance = Math.max(0.2, longe - GOLPE.agarrar.ombro - MAE.pes)
+          A.puxar?.(r.position, g.t > MAE.puxaEspera ? MAE.puxa : 0)
+          if (longe < MAE.engole) { // chegou nela: as mãos do filho saem da boca e o puxam para dentro (a morte, sem violência)
+            M.puxa = -1; M.engole = true; golpeMae(M, 'engolir'); M.boca.copy(r.position).setY(r.position.y + 1.4)
+            if (A.devorar) A.devorar(M.boca, r.position)
+            else { A.puxar?.(null); A.ferir(999, _c.copy(r.position).setY(r.position.y + 1.3), true) }
+          }
+        }
+      } else if (M.levar) { // provas.levarMae: só anda até lá
+        if (!g) irMae(M, M.levar.x, M.levar.y, M.levar.z, MAE.vai, dt)
+      } else if (M.estado === 'espera') {
         const viu = veAlguem(fase, _olho, VISTA.mae)
         if (viu) { M.estado = 'grito'; golpeMae(M, 'grito'); M.visto.copy(viu.p); M.semVer = 0; M.foco.alvo = null }
       } else if (M.estado === 'grito') {
         maeCacando = true
         girarPara(r, agente.x, agente.z, MAE.vira, dt)
-        if (!g) { M.estado = 'caca'; M.carga = MAE.cargaPrimeira }
+        if (!g) { M.estado = 'caca'; M.carga = MAE.agarraPrimeira }
       } else if (M.estado === 'caca') {
         maeCacando = true
         // vendo o agente, vai atrás dele e ataca; sem ver (dobrou um canto, fechou a porta), vai até onde o viu por último;
@@ -240,25 +317,37 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
         const vendo = ve(A, mundo, _olho, VISTA.larga)
         if (vendo) { M.visto.copy(agente); M.semVer = 0 } else M.semVer += dt
         // a sequência é de perto: o agente fugiu, ela para de golpear o ar
-        if (M.fila.length && (longe > MAE.garra + MAE.foge || !vendo)) M.fila = []
+        if (M.fila.length && (longe > MAE.garra + MAE.foge || !vendo)) { M.fila = []; M.pausa = MAE.erra } // errou: um instante até arrancar de novo
         if (M.tonta) { /* caída: espera levantar */ }
         else if (longe > VISTA.larga || M.semVer > MAE.perde || !A.pode()) { M.estado = 'volta'; M.fila = []; cortarMae(M) }
+        else if (!g && M.pausa > 0) { M.pausa -= dt; girarPara(r, agente.x, agente.z, MAE.vira, dt) }
         else if (!g) {
           const ataca = vendo && erro < MAE.mira
           if (M.fila.length) { M.pegou = null; golpeMae(M, M.fila.shift()!) } // a sequência continua
           else if (ataca && longe < MAE.garra) { M.fila = [...SEQUENCIA]; M.pegou = null; golpeMae(M, M.fila.shift()!) }
-          else if (ataca && longe < MAE.aproxima) { M.pegou = null; golpeMae(M, 'aproximar') }
-          else if (ataca && longe > MAE.cargaDe[0] && longe < MAE.cargaDe[1] && M.carga <= 0) { M.pegou = null; M.carga = MAE.cargaCada; golpeMae(M, 'carga') }
-          else { // anda até ele (ou até onde o viu); muito de lado, vira primeiro
-            const ate = Math.hypot(M.visto.x - r.position.x, M.visto.z - r.position.z)
-            const resto = girarPara(r, M.visto.x, M.visto.z, MAE.vira, dt)
-            if (Math.abs(resto) < MAE.freia && ate > MAE.encosta) andarNoMundo(r, Math.min(MAE.anda * dt, ate - MAE.encosta), mundo, MAE.raio)
+          else if (ataca && longe > MAE.agarraDe[0] && longe < MAE.agarraDe[1] && M.carga <= 0) { M.pegou = null; M.carga = MAE.agarraCada; golpeMae(M, 'agarrar') }
+          else if (vendo && longe < MAE.direto) { // perto e à vista: vai direto nele, virando enquanto anda (sem a grade)
+            andarSuave(r, M.rota, mundo, jeitoMae(M, MAE.caca), girarPara(r, agente.x, agente.z, MAE.vira, dt), dt, longe - MAE.encosta)
           }
-        } else if (g.nome === 'aproximar' || (g.nome.startsWith('garra') && g.t < GOLPE.garra.preparo)) {
-          girarPara(r, agente.x, agente.z, MAE.vira * 0.6, dt) // ajusta a mira até o corte sair; a carga vai reta
+          else if (Math.hypot(M.visto.x - r.position.x, M.visto.z - r.position.z) > MAE.encosta) irMae(M, M.visto.x, M.visto.y, M.visto.z, MAE.caca, dt) // anda até ele (ou até onde o viu), pela casa
+          else girarPara(r, agente.x, agente.z, MAE.vira, dt)
+        } else if (g.nome.startsWith('garra') && g.t < GOLPE.garra.preparo) {
+          // o bote (10/dez, como o Carniceiro): com o braço erguido ela não para: acelera em cima do agente, seguindo-o, até o corte sair
+          girarPara(r, agente.x, agente.z, MAE.vira, dt)
+          andarNoMundo(r, Math.min(MAE.bote * dt, Math.max(0, longe - MAE.encosta)), mundo, MAE.raio, M.chao)
+        } else if (g.nome === 'agarrar') {
+          // o agarrão (10/dez, a pedido, no lugar da carga): gritando, mira no agente; quando os braços saem, o rumo trava
+          // (desviar para o lado ou pôr uma parede no meio escapa) e eles param na primeira parede ou porta fechada
+          const G = GOLPE.agarrar
+          if (g.t < G.prepara) girarPara(r, agente.x, agente.z, MAE.vira * 1.5, dt)
+          else if (!g.feito.has('parede')) {
+            g.feito.add('parede')
+            const de = _c.set(r.position.x, r.position.y + 1.2, r.position.z), ate = _d.set(de.x + Math.sin(r.rotation.y) * G.alcance, de.y, de.z + Math.cos(r.rotation.y) * G.alcance)
+            encurtar(g, Math.max(0.5, G.alcance * alcanceCamera(mundo, de, ate, 0.1)))
+          }
         }
       } else if (M.estado === 'volta') {
-        if (Math.hypot(M.casa.x - r.position.x, M.casa.z - r.position.z) > 0.3) { girarPara(r, M.casa.x, M.casa.z, MAE.vira, dt); andarNoMundo(r, MAE.volta * dt, mundo, MAE.raio) }
+        if (irMae(M, M.casa.x, M.casa.y, M.casa.z, MAE.patrulha, dt) !== 'chegou') { /* voltando pela casa */ }
         else {
           const falta = Math.atan2(Math.sin(M.vira - r.rotation.y), Math.cos(M.vira - r.rotation.y))
           r.rotation.y += falta * (1 - Math.exp(-3 * dt))
@@ -267,19 +356,29 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
         const viu = veAlguem(fase, _olho, VISTA.mae)
         if (viu) { M.estado = 'grito'; golpeMae(M, 'grito'); M.foco.alvo = null }
       }
-      const s = animarMae(m, { perto: longe, caca: M.estado !== 'espera' }, dt)
+      const s = animarMae(m, { perto: longe, caca: M.estado !== 'espera', porta: M.porta, alvo: M.engole ? _alvoFilho.copy(agente).setY(agente.y + 0.5) : undefined }, dt)
+      if (M.engole) m.rosto.boca.getWorldPosition(M.boca) // a boca, para a cena puxar o agente até ela
       // o golpe empurra ela para a frente (com as paredes), sem atravessar o agente
-      if (s.avanca) andarNoMundo(r, s.avanca > 0 ? Math.min(s.avanca * dt, Math.max(0, longe - MAE.encosta)) : s.avanca * dt, mundo, MAE.raio)
-      r.position.y = M.casa.y + s.y
+      if (s.avanca) andarNoMundo(r, s.avanca > 0 ? Math.min(s.avanca * dt, Math.max(0, longe - MAE.encosta)) : s.avanca * dt, mundo, MAE.raio, M.chao)
+      // a altura: o chão onde ela pisa (o andar ou a escada), mais o que o golpe pede (a investida sai de baixo do chão)
+      M.chao = chaoEm(mundo, r.position.x, r.position.z, M.chao + 0.3) ?? M.chao
+      r.position.y = M.chao + s.y
       M.alvo.c.set(r.position.x, r.position.y + 1.1, r.position.z)
       // o que pega: o corte da garra (logo depois do aviso, perto e na frente dela) e a carga correndo (encostou)
       const h = m.anim.golpe
       if (h && M.pegou !== h && A.pode()) {
         const corte = h.nome.startsWith('garra') && h.t > GOLPE.garra.preparo && h.t < GOLPE.garra.preparo + MAE.corte
-        const corre = h.nome === 'carga' && h.t > GOLPE.carga.prepara && h.t < GOLPE.carga.prepara + GOLPE.carga.corre
-        if ((corte && longe < MAE.garra + 0.3 && erro < 1.1) || (corre && longe < MAE.encosta + 0.25)) {
-          M.pegou = h
-          A.ferir(corte ? MAE.danoGarra : MAE.danoCarga, _c.copy(r.position).setY(r.position.y + 1.3))
+        if (corte && longe < MAE.garra + 0.3 && erro < 1.1) { M.pegou = h; A.ferir(MAE.danoGarra, _c.copy(r.position).setY(r.position.y + 1.3)) }
+        // o agarrão: as mãos chegaram nele (ao longo do rumo dela, dentro da largura dos braços, no mesmo andar)
+        const G = GOLPE.agarrar, mao = G.ombro + esticado(h)
+        if (h.nome === 'agarrar' && h.t > G.prepara && h.t < G.prepara + h.alcance / G.vel + G.segura) {
+          const dx = agente.x - r.position.x, dz = agente.z - r.position.z, sy = Math.sin(r.rotation.y), cy = Math.cos(r.rotation.y)
+          const frente = dx * sy + dz * cy, lado = Math.abs(dx * cy - dz * sy)
+          if (frente > 0.3 && frente < mao + 0.4 && lado < G.largura && Math.abs(agente.y - r.position.y) < 1.2) {
+            M.pegou = h
+            if (A.puxar) { M.puxa = 0; M.fila = []; golpeMae(M, 'puxar'); A.puxar(r.position, 0); A.avisar?.('Atire nela para se soltar!') } // pegou: ele cai e é arrastado pelas pernas
+            else { encurtar(h, Math.max(0.5, frente - G.ombro)); A.ferir(MAE.danoAgarra, _c.copy(r.position).setY(r.position.y + 1.3)) } // o outro jogador (a dois): por enquanto só fere
+          }
         }
       }
     }
@@ -494,13 +593,24 @@ export function Entidades({ chunks, fase, rede }: { chunks: Chunk[]; fase: Agent
       v.g.corpo.getWorldPosition(v.alvo.c)
       if (i < 0) lista.push(v.alvo)
     }
+    // o medo antes de ver (10/dez, como o Carniceiro): a Mãe por perto faz a música de terror crescer (audio/terror.ts,
+    // sintetizada: quanto mais perto, mais medo; em outro andar, abafada), mesmo sem ter achado ninguém; e os passos
+    // dela correndo tremem a tela de quem está perto
+    const eu = fase.agente.root.position
+    let perto = 0
+    for (const M of maes) {
+      const r = M.m.root, d = Math.hypot(eu.x - r.position.x, eu.z - r.position.z), n = Math.floor(M.m.anim.passo / Math.PI)
+      if (r.visible) perto = Math.max(perto, Math.max(0, Math.min(1, (MUSICA.longe - d) / (MUSICA.longe - MUSICA.perto))) * (Math.abs(eu.y - r.position.y) < MUSICA.andar ? 1 : MUSICA.outroAndar))
+      if (n !== M.passoN) { if (M.passoN >= 0 && r.visible && Math.hypot(M.m.anim.vel.x, M.m.anim.vel.z) > PISADA.corre) tremerDe(r.position, PISADA.forca * Math.max(0, 1 - d / PISADA.longe), PISADA.dura); M.passoN = n }
+    }
     // a música da perseguição: entra quando alguém caça e segura um pouco depois que todos param
-    // (a da Mãe na frente: se ela entra caçando com as Gralhas, troca para a dela)
-    if (cacando || maeCacando) {
+    // (a da Mãe na frente: com ela por perto ou caçando, as faixas calam e toca a música de terror)
+    terror(perto, maeCacando, dt, maes.some((M) => M.engole) ? 'engolir' : maes.some((M) => M.puxa >= 0) ? 'agarrao' : null)
+    if (cacando || maeCacando || perto > 0) {
       semCaca.current = 0
-      const qual: Faixa = maeCacando ? 'perseguicao-mae' : 'perseguicao-gralhas'
+      const qual = maeCacando || perto > 0 ? 'terror' : 'perseguicao-gralhas'
       if (!tocando.current) musicaAntes.current = faixaAtual()
-      if (tocando.current !== qual && (!tocando.current || maeCacando)) { musica(qual); tocando.current = qual }
+      if (tocando.current !== qual) { musica(qual === 'terror' ? null : qual); tocando.current = qual }
     } else if (tocando.current && (semCaca.current += dt) > MUSICA.segura) { musica(musicaAntes.current); tocando.current = false }
     // o host manda o retrato do mundo (onde cada uma está e o estado dela)
     if (rede?.papel === 'host' && (envio.current += dt) >= 1 / RITMO.retrato) {

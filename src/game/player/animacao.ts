@@ -36,9 +36,13 @@ export interface EstadoAnim {
   conjura?: boolean // a Proteluz empunhada (sem arma na mão): a mão direita pronta para conjurar (proteluz.ts)
   primeira?: boolean // a câmera nos olhos: a arma fica meio levantada e a mão da Proteluz sobe (para aparecerem na tela)
   carga?: number // o tiro carregado da Proteluz: 0..1 (a carga cheia); −1 ou nada = não está carregando
+  puxado?: boolean // agarrado pela Mãe: sentado no chão, as pernas esticadas para ela, arrastado; os braços continuam livres para mirar
   guarda?: boolean // defendendo com a Proteluz (o X): a mão esquerda na frente do rosto (proteluz.ts); a lamparina desce
 }
 
+// puxado pelas pernas: deita = o tronco para trás (rad); coxa = as pernas para a frente; chuta = o ritmo do sacudir; rate = a pressa da pose
+const PUXADO = { deita: -0.32, coxa: -1.25, chuta: 11, rate: 9 }
+const puxados = new WeakMap<Agente, number>()
 const STAND = 0.42 // a altura do quadril dentro do pivô da cambalhota, antes de acertar os pés no chão
 const VOLTA = Math.PI * 2, RAD = Math.PI / 180
 
@@ -225,6 +229,20 @@ export function animarAgente(a: Agente, e: EstadoAnim, dt: number): void {
   const noLado = maoNoLado(a, (1 - ocupada) * solto)
   const naPorta = e.alcanca ? maoNoPonto(a, e.alcanca.ponto, e.alcanca.t, solto) : 0 // abrir a porta: por cima das armas
   poseDoTranco(a) // o tranco de um golpe: por cima de tudo, até da mira
+
+  // ---------- puxado pelas pernas (a Mãe): senta no chão, o tronco para trás, as pernas esticadas e sacudindo ----------
+  const kp = puxados.get(a) ?? 0, kp2 = kp + ((e.puxado && q < 0 ? 1 : 0) - kp) * (1 - Math.exp(-PUXADO.rate * dt))
+  puxados.set(a, kp2)
+  if (kp2 > 0.002) {
+    const k = sm(kp2)
+    for (const P of a.legs) {
+      const chuta = Math.sin(m.tempo * PUXADO.chuta + P.s * 1.3)
+      P.th.rotation.x = lerp(P.th.rotation.x, PUXADO.coxa + chuta * 0.08, k); P.th.rotation.z = lerp(P.th.rotation.z, P.s * 0.05, k)
+      P.kn.rotation.x = lerp(P.kn.rotation.x, 0.14 + 0.12 * Math.max(0, chuta), k); P.ft.rotation.x = lerp(P.ft.rotation.x, 0.35, k)
+    }
+    a.roll.rotation.x = lerp(a.roll.rotation.x, PUXADO.deita, k)
+    a.roll.position.y -= maisBaixo(a) * k
+  }
 
   // ---------- a queda: por cima de tudo; o chão acerta a altura pelo ponto mais baixo do corpo (joelhos, ombro, cabeça) ----------
   if (q >= 0) { poseDaQueda(a, q); a.roll.position.y -= maisBaixo(a) * kq }

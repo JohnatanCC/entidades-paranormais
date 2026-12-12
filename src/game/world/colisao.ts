@@ -81,7 +81,7 @@ export function montarMundo(chunks: Chunk[], levels: number, semChao = false): M
 }
 
 /** A altura da escada no ponto (x, z), ou null se o ponto não está nela. */
-function alturaNaEscada(s: Stair, x: number, z: number): number | null {
+export function alturaNaEscada(s: Stair, x: number, z: number): number | null {
   if (x < s.x || x > s.x + s.w || z < s.z || z > s.z + s.d) return null
   const t = s.dir === 'sul' ? (z - s.z) / s.d : s.dir === 'norte' ? (s.z + s.d - z) / s.d : s.dir === 'leste' ? (x - s.x) / s.w : (s.x + s.w - x) / s.w
   return s.level * LEVEL_H + Math.min(1, Math.max(0, t)) * s.rise

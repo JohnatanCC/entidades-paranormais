@@ -1,18 +1,18 @@
 # Agentes CROS — instruções para o Claude
 
-Jogo de ação com terror em terceira pessoa, no navegador, em blocos com textura em pixel. Você é Matheus Moura, agente da C.R.O.S.,
-e captura entidades. O projeto começou pelo **Modo desenvolvedor → Criador de mapas**; agora o foco é terminar o
-capítulo 1 e lançá-lo na web, no itch.io (`docs/lancamento.md`).
+Jogo de ação com terror em terceira pessoa, no navegador. Você é Matheus Moura, agente da C.R.O.S., e captura entidades.
+O projeto começou pelo **Modo desenvolvedor → Criador de mapas**.
 
 ## Leia antes de mexer
 
-1. `docs/lancamento.md` — **o foco agora** (17/nov): terminar o capítulo 1 e lançar a versão web no itch.io; as fases e a próxima etapa.
+1. `docs/lancamento.md` — o plano de lançar a versão web no itch.io: as fases e as etapas.
    `docs/criador-de-mapas.md` — o criador de mapas: decisões, o formato dos mapas e as 8 etapas (qual é a próxima).
 2. `docs/iluminacao.md` — a luz do jogo: as decisões, as ambientações, os níveis de qualidade e as 4 etapas (qual é a próxima).
    `docs/jogo.md` — o que já foi decidido e jogado (a história do portal, agente, armas, captura, fantasmas, HUD, a demo Intro).
    `docs/demonios.md` — os Sombrios (Assombrado, Asa sombria, Devora almas): o desenho, os modelos, como lutam e as etapas.
    `docs/intro.md` — a Demo · Intro do submundo (as três arenas, as hordas, o chefe): desde 17/nov não é a Intro do jogo, fica para mais tarde.
    `docs/demo-inimigos.md` — a Demo · Inimigos (26/nov): a arena da mansão e as hordas de espectrais; as etapas (qual é a próxima).
+   `docs/mae-perseguidora.md` — **a Mãe nova** (10/dez): quase cega, guiada pelo som; a inteligência pela grade de passos (o plano em `docs/planos/`).
    `docs/musicas.md` — as músicas: onde cada uma toca e o que precisa ter (a perseguição da Mãe, para o Suno).
    `docs/plano-visual.md` — o plano da primeira impressão visual (19/nov): medir, a luz, o cenário calmo, o Matheus de costas e o desenho dos personagens, a folha de estilo.
    `docs/direcao-cap0.md` — **a direção do capítulo 0** (19/nov): o que ele é, a sequência, o clima e a ordem de construir (em cinza primeiro).
@@ -30,11 +30,9 @@ capítulo 1 e lançá-lo na web, no itch.io (`docs/lancamento.md`).
 
 - **Tudo em português**: conversa, textos da interface, comentários e nomes de arquivos de documentação. Nomes de código (variáveis, funções, tipos) podem ser em inglês ou português, mas siga o que o arquivo já usa.
 - **Uma etapa por vez.** Cada etapa termina numa versão que ele testa antes da próxima. Não adiante etapas nem acrescente recursos que ninguém pediu.
-- **Limite o escopo e diga o que é viável.** Se um pedido for grande ou arriscado, proponha uma versão menor e diga o que fica para depois.
 - **Pergunte antes** quando a decisão mudar o que será construído (formato do mapa, controles, regras). Detalhes de implementação, decida e conte.
-- Ele prefere **instruções passo a passo** para o que ele mesmo tem que fazer (rodar, testar, configurar), em vez de você operar o computador dele.
 - **Conferir no navegador:** no `npm run dev`, use `window.provas` (`src/dev/provas.ts`) pelo console em vez de montar
-  o teste à mão: `provas.mae(golpe, t)` monta a Mãe num instante (`provas.assombrado(acao, t)`, `provas.asaSombria(acao, t)` e `provas.devora(acao, t)`, os demônios; `provas.agente(arma, acao, t)`, o Matheus com a arma: a recarga, o tiro), `provas.fotos([...])` tira fotos de vários ângulos,
+  o teste à mão: `provas.mae(golpe, t)` monta a Mãe num instante (com `{ anda: 4.3, caca: true }`, correndo; `'agarrar'`, o agarrão) (`provas.assombrado(acao, t)`, `provas.asaSombria(acao, t)` e `provas.devora(acao, t)`, os demônios; `provas.agente(arma, acao, t)`, o Matheus com a arma: a recarga, o tiro, `'puxado'`: arrastado pela Mãe), `provas.fotos([...])` tira fotos de vários ângulos,
   `provas.medidas(c)` dá as mãos, a cabeça e as mechas, `provas.som([...])` mede o volume de cada trecho. Recarregue a
   página antes; o som só liga depois de um clique de verdade; com o painel escondido a página não desenha (as provas
   funcionam mesmo assim).
@@ -45,41 +43,9 @@ capítulo 1 e lançá-lo na web, no itch.io (`docs/lancamento.md`).
 - **Otimize sempre**: o jogo precisa rodar em qualquer aparelho atual, celular incluído. Poucas chamadas de desenho (juntar
   malhas, um material por modelo), texturas pequenas, nada recalculado a cada quadro sem precisar, modelos repetidos
   compartilhando geometria e material.
-- **Sugira os comandos depois de cada desenvolvimento ou ideia nova** (pedido em 19/nov): no fim da resposta, uma lista
-  curta dos comandos que ajudam naquele momento, só como lembrete e sem rodar nenhum (por exemplo `/escopo` para uma
-  ideia, `/desempenho` e `/code-review` ao fechar uma etapa, `/teste-de-jogo` depois de jogar, `/lancamento` na fase C,
-  o modo de plano com o Fable 5.2 para uma etapa grande, `/simplify` para limpar o que mudou).
 - **Avalie toda ideia nova antes de aceitar.** É o maior projeto dele e pode virar produto: para cada ideia, diga se ela
   conflita com alguma mecânica já decidida (agente, armas, captura, chefes), com o formato do mapa ou com o mobile.
   Aponte o conflito e proponha a saída antes de construir. Estabilidade vem antes de recurso novo.
-
-## Regras do conteúdo
-
-- **Sem animação de morte dos fantasmas** nem as animações específicas de cenas do laboratório. O fantasma menor zerado
-  (os demônios, os Sombrios) estoura e é destruído; o maior (Glutão, Mãe, chefes) vira poça e é capturado.
-- **O agente cai, sem violência explícita** (mudado em 10/nov, a pedido): perde as forças, cai de joelhos e tomba; a tela
-  escurece e ele volta no checkpoint. Nada de sangue, ferimento ou corpo machucado.
-- **A base é o laboratório v130**: `reference/laboratorio.html`, igual ao publicado em
-  https://claude.ai/artifact/BDUaLP6DmvqwsBXhkdJdYw. O link antigo (`2wZHuEXpxxiRrKP9h2J1jM`, com fatia, pé de cabra e
-  orbe) está desatualizado: não use como referência.
-- Faz parte da base: o agente, as duas armas e a lamparina (a armadilha reformulada, 18/nov), a captura por poça (dos fantasmas maiores), o Glutão, o HUD conceito C,
-  Lara e Nicolas (a demo Intro) e **a Mãe com a luta do berçário** (o berço, o tornado, as quatro barras).
-- **A Sombra voltou** (17/nov) como o fantasma do capítulo 2, reformulada (`docs/cap2-sombra.md`), só no papel até o lançamento.
-- Fora do projeto (eram testes do laboratório): os outros fantasmas do laboratório (Desconhecido, Garota, Mordomo,
-  Observador, Reflexo, Amigo), a demo da casa como fase, a demo "O Bando", a fatia, o círculo de velas, o orbe, o pé de cabra.
-  O Espectral também saiu (12/nov): no lugar dele, os Sombrios (`docs/demonios.md`).
-  Fora agora não quer dizer fora para sempre: se o desenvolvedor trouxer de volta, atualize esta lista.
-- **A identidade visual** (decidida em 10/nov): cenário e personagens em **blocos com textura pintada em pixel** (cenário
-  com 32 px por metro, personagens com 64 e o rosto com 128), com **proporções quase realistas** (nada de cabeça e mãos grandes). As pessoas e os fantasmas são em **blocos refinados**
-  (decidido em 11/nov): muitas peças pequenas, chanfradas e inclinadas, dentro das mesmas juntas. **As pessoas ficam mais limpas** (19/nov, a pedido: os fantasmas estão bons; os humanos tinham quadrados de detalhe demais): detalhadas e bem polidas, mas com menos blocos, o detalhe pequeno pintado na textura, fáceis de animar (`docs/plano-visual.md`, etapa 3). **Os objetos que a câmera mostra de perto também são refinados** (18/nov, a pedido: os móveis do escritório do Victor; molduras, chanfros, gavetas, puxadores, lombadas), sempre uma malha e uma textura por objeto; os outros continuam simples até chegar a vez deles. O terror vem da ambientação: pouca luz,
-  fantasmas com formas erradas, olhos que brilham, movimentos travados. O estilo é parecido com o do Hytale, mas os
-  personagens são nossos: não copiar os deles. Os Sombrios têm o clima das sombras do Don't Starve, sem copiar o desenho.
-- Os modelos dos personagens, dos objetos e (quando chegarem) das armas são feitos no **Blockbench** (o passo a passo
-  está em `docs/blockbench.md`): personagens e armas com 64 px por metro, objetos do cenário com 32, com sombra e desgaste
-  pintados em pixel.
-- A imagem é **limpa**: o filtro PS1 e o "suave" saíram do projeto (11/nov). O clima vem da iluminação (`docs/iluminacao.md`):
-  o terror vem do contraste, o âmbar das lâmpadas e o luar frio das janelas contra o escuro. A luz ambiente é baixa (a pedido, 11/nov):
-  quem ilumina são as fontes de luz, e o contorno de luz mantém o agente e os fantasmas visíveis.
 
 ## Comandos
 
@@ -118,6 +84,9 @@ src/
   settings/settings.ts     configurações no localStorage (useSettings / setSettings): a qualidade da imagem (o nível e os
                            ajustes de cada recurso), os volumes, o mouse
   audio/musica.ts          a trilha: useMusica('menu') toca public/musica/<nome>.mp3 em laço, com o volume das configurações
+  audio/terror.ts          a música de terror da Mãe, sintetizada: cresce com a distância dela (o grave, as cordas dissonantes, o
+                           coração) e explode na caça (o motor); no agarrão, o modo de cinema (as cordas que sobem, os golpes graves, o silêncio
+                           quando ela engole); o volume é Geral × Música
   audio/sintese.ts         os efeitos sintetizados na hora (do laboratório, sem arquivos): ruído, tom, estalos, a voz com
                            vogais, o grito, o sussurro; liga no primeiro clique; o volume é Geral × Efeitos
   dev/provas.ts            só no npm run dev (window.provas): fotos, medidas e o volume da Mãe (e dos demônios, das armas e do
@@ -125,7 +94,7 @@ src/
                            provas.ir(x, z, yaw) leva o agente a um ponto no Testar (dev/ganchos.ts; o criador de mapas e o Ver cenas
                            entregam a cena, o desenhista e a câmera por dev/GanchosDaTela.tsx: provas.cena(), gl(), camera()),
                            provas.gravar() grava a cena aberta no Ver cenas num vídeo, em gravacoes/<id>.webm (dev/gravar.ts: a imagem, as
-                           faixas, as legendas, o título e os sons; a voz provisória do navegador não entra), provas.foco() diz quem cada entidade caça (L põe a Lara no Testar), provas.caixas() o que cada caixa de espectrais fez, provas.rede() a conexão do teste online (o ping, as mensagens), provas.qualidade() diz o nível,
+                           faixas, as legendas, o título e os sons; a voz provisória do navegador não entra), provas.foco() diz quem cada entidade caça (L põe a Lara no Testar), provas.caixas() o que cada caixa de espectrais fez, provas.rede() a conexão do teste online (o ping, as mensagens), provas.grade() a grade de passos (true desenha), provas.levarMae(x, z, andar) leva a Mãe pela casa, provas.agarrao() a faz soltar o agarrão já, provas.qualidade() diz o nível,
                            provas.sombras() conta as lâmpadas com sombra, provas.cena() dá a cena do Testar para inspecionar, provas.fase() o controle do agente (os alvos das balas),
                            provas.passo() mostra um ciclo do andar em 8 quadros (também de lado e de costas), provas.escorrega() mede o pé de apoio
   audio/espaco.ts          o som 3D: a voz sai da boca do personagem, no mundo; o ouvido é a câmera (ouvinte, a cada quadro)
@@ -141,6 +110,7 @@ src/
                            bbmodel.ts (lê um modelo do Blockbench: pastas = juntas, blocos e malhas livres = malhas; "luz_" brilha; os
                            personagens viram uma malha só com ossos: vestir; os que se repetem, os demônios, são cópias
                            de um molde que dividem tudo: copiaDoMolde),
+                           pele.ts (em teste: um personagem do Blender, .glb com pesos; monta as mesmas juntas de um .bbmodel: docs/blockbench.md),
                            objetos3d.ts (cada tipo de objeto, porta, janela e arma montado uma vez; o mapa usa cópias que dividem tudo),
                            instancias.ts (no jogo, os objetos repetidos juntados: uma malha de cópias por peça de cada tipo)
   maps/                    types.ts (o formato v3), formato.ts (a conversão dos mapas antigos), ambientes.ts (o catálogo das
@@ -224,8 +194,8 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
   enemies/<nome>/          um inimigo por pasta (mae/, glutao/, assombrado/, asa-sombria/, devora-almas/): IA, ataques, modelo, números; a Mãe já tem
                            modelo.ts (monta o modelo, a saia e o cabelo com molas), pose.ts (as molas da pose, do
                            laboratório), animacao.ts (parada, andar, passar pela porta), rosto.ts (as expressões, os
-                           tiques e o brilho dos olhos), efeitos.ts (o rosto que escurece, as ondas do grito, a fase 4
-                           preta com partículas), sons.ts (a voz dela: a cantiga, a caça, a de cada golpe e estado; e quando
+                           tiques e o brilho dos olhos), navegar.ts (andar pela casa pela grade: as portas, a escada), efeitos.ts (o rosto que escurece, as ondas do grito, a fase 4
+                           preta com partículas), sons.ts (a voz dela, grave e com o eco da casa: o choro baixo e o nome sussurrado na patrulha, a caça, a de cada golpe e estado; e quando
                            cada som toca), ruidos.ts (o corpo e o Luto: passos, estalos, garras, bolhas), golpes.ts (os ataques e os movimentos do Luto), estados.ts
                            (grito, exausta, atordoada, cambaleio, enfraquecida, capturada), luto.ts (a poça, as ondas,
                            os respingos, o aviso) e numeros.ts; o Assombrado tem modelo.ts (o molde e as cópias que dividem
@@ -284,8 +254,8 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
   hud/                     Hud.tsx + hud.css: o HUD conceito C (a vida e o fôlego, os kits, a arma, as barras do chefe); o jogo
                            conta a cada quadro (EstadoHud) e ele só muda o que mudou; a roda de armas (a rodinha do mouse); as legendas vêm depois
   input/                   acoes.ts: ações do jogador (teclado e mouse; depois controle e toque): o jogo lê ações, nunca teclas
-  world/                   colisao.ts (paredes, portas, móveis, corrimão, chão, escadas, braço da câmera, a beirada do mapa sem chão, os bloqueios do roteiro), portas.ts (abrir e fechar
-                           com E, o estado vivo das portas, onde fica a maçaneta); depois carregar por blocos
+  world/                   grade.ts (a grade de passos: o caminho pela casa, A*, e até onde um som chega; docs/mae-perseguidora.md), colisao.ts (paredes, portas, móveis, corrimão, chão, escadas, braço da câmera, a beirada do mapa sem chão, os bloqueios do roteiro), portas.ts (abrir e fechar
+                           com E; a Mãe abre devagar: abrirPorta, o estado vivo das portas, onde fica a maçaneta); depois carregar por blocos
 src/chapters/cap0/         (já existe) o capítulo 0: cenas/ (escritorio.ts, a cena 1; instalacao.ts, a cena 2, com o alarme; comum.ts, o
                            tempo das falas), sons.ts (os sons da instalação e das cenas) ectoplasma.tsx (a poça que escorre debaixo da porta de contenção) e pasta.tsx (a
                            pasta do Matheus na mesa do Victor: a capa e as folhas seguem os gestos dele)
