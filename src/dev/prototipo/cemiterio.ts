@@ -12,6 +12,7 @@ import { AR, brilho, pintado, type Ar } from './ar'
 import type { Caixa } from '../../game/world/colisao'
 import { lowpoly } from './lowpoly'
 import type { Sebe } from './galhos'
+import { FLORESTA, montarFloresta } from './floresta'
 
 const IMAGENS = import.meta.glob('/texturas/{grama,cascalho,pedra,cinza}.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 const carregador = new THREE.TextureLoader()
@@ -359,9 +360,10 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   // a árvore grande a nordeste; as secas e os tocos, mais dentro da cerca que fora
   por('arvore-grande', 22, -18, 2.2)
   for (let i = 0; i < 14; i++) { const a = sorte() * Math.PI * 2, r = i < 3 ? 34 + sorte() * 2 : 40 + sorte() * 20; por(i % 4 === 3 ? 'toco' : 'arvore-seca', Math.sin(a) * r, Math.cos(a) * r, sorte() * 6.3, 0, 0, 0.8 + sorte() * 0.6) }
-  // os pinheiros em volta (a névoa esconde o resto); o caminho do portão fica aberto
-  for (let i = 0; i < 150; i++) {
-    const a = sorte() * Math.PI * 2, r = 48 + sorte() * 40, x = Math.sin(a) * r, z = Math.cos(a) * r
+  // os pinheiros em volta, só numa faixa perto da cerca (13/dez: daí para fora, a floresta de planos: floresta.ts); o
+  // caminho do portão fica aberto
+  for (let i = 0; i < 70; i++) {
+    const a = sorte() * Math.PI * 2, r = 48 + sorte() * (FLORESTA.de - 48), x = Math.sin(a) * r, z = Math.cos(a) * r
     if (z > 0 && Math.abs(x) < 7) continue
     por('pinheiro', x, z, sorte() * 6.3, 0, 0, 1.2 + sorte() * 0.9)
   }
@@ -396,6 +398,7 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   }`,
   })
   const chao = new THREE.Mesh(geo, matChao); chao.name = 'chao'
+  const floresta = montarFloresta(ar, altura); grupo.add(floresta.malha); descartes.push({ dispose: floresta.descartar })
   grupo.add(chao); descartes.push(geo, matChao, tipos, ...Object.values(extra).map((v) => v.value).filter((v): v is THREE.Texture => v instanceof THREE.Texture))
 
   // ---- os modelos do Blockbench: cada um, uma malha de cópias com a textura dele; o que brilha (luz_), outra.
