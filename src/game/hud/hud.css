@@ -126,3 +126,11 @@
 .hud-mira.pronta .fl { stroke: #dff6ff; filter: drop-shadow(0 0 3px #6fd2ff); }
 .hud.calmo .hud-mira { opacity: 0; }
 .hud-arma .sat.off { opacity: .35; filter: grayscale(1); } /* a granada sem energia para ela */
+
+/* no toque (13/dez): menores, para os controles na tela (input/toque.css) caberem em volta */
+@media (pointer: coarse) {
+  .hud-vida { --s: clamp(84px, 24vmin, 110px); }
+  .hud-kit { --k: calc(clamp(84px, 24vmin, 110px) * .3); left: calc(max(18px, env(safe-area-inset-left, 0px)) + clamp(84px, 24vmin, 110px) * .94); }
+  .hud-arma { --w: clamp(88px, 24vmin, 110px); }
+  .hud-nome { display: none; }
+}

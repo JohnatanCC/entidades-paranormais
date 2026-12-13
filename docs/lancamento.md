@@ -132,7 +132,11 @@ escolhe): quantas pessoas jogaram, quantas seguiram a página e quantos vídeos 
   - **Electron:** o instalador é maior, mas roda igual em todo lugar, e a ligação com o Steam (conquistas, salvar na
     nuvem) é mais madura.
   Decidir quando chegar lá.
-- **O celular:** os controles de toque (a camada `input/` já foi pensada para isso).
+- **O celular:** os controles de toque **entraram em 13/dez** (`src/game/input/ControlesToque.tsx`: o joystick à esquerda, o
+  olhar à direita, os botões com ícones no polegar direito; o HUD menor no toque; no toque a vista é sempre a primeira
+  pessoa, por enquanto), para medir o desempenho no aparelho (`npm run
+  dev:celular`, pelo Wi-Fi). O gravador de desempenho (`src/game/gravador.ts`) anota as quedas de fps
+  enquanto se joga, com o que estava na vista; o relatório fica no painel do Protótipo visual. Falta: medir no celular, ajustar o ganho do olhar e o tamanho dos botões, os menus no toque.
 - **O teste online** (dois jogadores, o Matheus e a Lara, um de host): um teste de desenvolvedor, já feito (Modo desenvolvedor → Teste online), em
   `docs/teste-online.md`.
 - **Animações gravadas, só nas pessoas e nas cenas** (10/dez, avaliado a partir do small-magic): os gestos da Lara, do

@@ -1,0 +1,25 @@
+/* Os controles de toque (ControlesToque.tsx): por cima do HUD; os botões no alcance do polegar direito, longe das bordas
+   arredondadas e do entalhe da câmera (safe-area) */
+.toque { --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --t: env(safe-area-inset-top, 0px);
+  position: absolute; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.toque-esq { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; }
+.toque-dir { position: absolute; right: 0; top: 0; bottom: 0; width: 55%; }
+.toque-joy { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; display: none; pointer-events: none;
+  border: 2px solid rgba(232, 183, 101, .45); background: rgba(11, 10, 9, .25); }
+.toque-joy.on { display: block; }
+.toque-pino { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(232, 183, 101, .5); }
+.toque-joy.corre .toque-pino { background: rgba(255, 214, 140, .9); }
+.toque-bt { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; touch-action: none;
+  background: rgba(11, 10, 9, .55); border: 2px solid rgba(200, 155, 74, .7); color: var(--cream);
+  filter: drop-shadow(0 1px 2px #000); }
+.toque-bt svg { width: 46%; height: 46%; }
+.toque-bt.on { background: rgba(232, 183, 101, .45); }
+.toque-bt.atirar { width: 84px; height: 84px; right: calc(24px + var(--r)); bottom: calc(150px + var(--b)); border-color: var(--amber); }
+.toque-bt.esquivar { width: 62px; height: 62px; right: calc(124px + var(--r)); bottom: calc(126px + var(--b)); }
+.toque-bt.recarregar { right: calc(132px + var(--r)); bottom: calc(204px + var(--b)); }
+.toque-bt.lamparina { right: calc(40px + var(--r)); bottom: calc(250px + var(--b)); }
+.toque-bt.defender { right: calc(200px + var(--r)); bottom: calc(160px + var(--b)); }
+.toque-bt.arma { right: calc(206px + var(--r)); bottom: calc(28px + var(--b)); } /* à esquerda da energia espectral do HUD */
+.toque-bt.usar { width: 64px; height: 64px; right: calc(212px + var(--r)); bottom: calc(240px + var(--b)); border-color: var(--amber); }
+.toque-bt.kit { left: calc(24px + var(--l)); bottom: calc(140px + var(--b)); border-color: #9cff7a; }
+.toque-bt.pausa { width: 40px; height: 40px; left: calc(12px + var(--l)); top: calc(12px + var(--t)); }

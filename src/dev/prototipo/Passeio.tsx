@@ -6,6 +6,8 @@
 //   pintado (ar.ts), para ter o mesmo luar, contorno, lampiões e névoa do resto. O que brilha (MeshBasic) fica;
 // - a lamparina é a quinta lâmpada do ar: acende o cemitério e a névoa em volta dele (erguida, mais forte e mais longe).
 // - o relevo: o chão do Testar segue a altura do cemitério (mundo.terreno, world/colisao.ts); a grama abre onde ele pisa.
+// - as Gralhas (13/dez, para testar o combate): as do jogo (entidades/Entidades.tsx), pousadas em volta da praça, num
+//   bloco de mapa só com os pontos delas; cada uma acorda quando vê o Matheus.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -13,10 +15,21 @@ import { Testar, type AgenteNaFase } from '../../game/Testar'
 import type { EstadoHud } from '../../game/hud/Hud'
 import type { PortasVivas } from '../../game/world/portas'
 import type { Caixa } from '../../game/world/colisao'
+import type { Chunk } from '../../maps/types'
+import { KIND_ENTIDADE } from '../../maps/entidades'
 import { AR, pintado, type Ar } from './ar'
 import type { Corvos } from './corvos'
 
 const INICIO: [number, number, number] = [0.6, 0, 33] // logo depois do portão
+// as Gralhas: o ângulo em volta da praça (graus, 0 = o lado do portão) e a distância do centro (m); pousam no chão
+const GRALHAS: [number, number][] = [[25, 20], [-30, 21], [65, 20], [-70, 20], [105, 21], [-110, 20], [150, 21], [-155, 20]]
+function blocoDasGralhas(terreno: (x: number, z: number) => number): Record<string, Chunk> {
+  const points = GRALHAS.map(([g, r], i) => {
+    const a = (g * Math.PI) / 180, x = Math.sin(a) * r, z = Math.cos(a) * r
+    return { id: 'gralha-' + i, kind: KIND_ENTIDADE, level: 0, pos: [x, terreno(x, z), z] as [number, number, number], params: { tipo: 'gralha', vira: g + 180 } }
+  })
+  return { '0_0': { cx: 0, cz: 0, walls: [], floors: [], openings: [], stairs: [], props: [], decals: [], points } }
+}
 // na cintura e erguida: o alcance da luz, a força e a bolha de ar limpo (o raio em m e o quanto limpa)
 const LAMPARINA = { alcance: [5, 10], forca: [0.5, 1.15], bolha: [2.5, 8], limpa: [0.35, 0.9] }
 
@@ -29,6 +42,7 @@ export interface Tela {
 export function Passeio({ ar, caixas, terreno, pular, tela, corvos }: { ar: Ar; caixas: Caixa[]; terreno: (x: number, z: number) => number; pular: THREE.Object3D[]; tela: Tela; corvos: Corvos | null }) {
   const scene = useThree((s) => s.scene)
   const portas = useMemo<PortasVivas>(() => new Map(), [])
+  const gralhas = useMemo(() => blocoDasGralhas(terreno), [terreno])
   const fase = useRef<AgenteNaFase | null>(null)
   // os corvos (corvos.ts) entram nos alvos: a bala passa por eles, mas avisa (o tiro mata, o tiro perto assusta)
   const aoMontar = useMemo(() => (c: AgenteNaFase) => { c.mundo.caixas.push(...caixas); c.mundo.terreno = terreno; if (corvos) c.alvos.push(...corvos.alvos); fase.current = c }, [caixas, terreno, corvos])
@@ -80,6 +94,6 @@ export function Passeio({ ar, caixas, terreno, pular, tela, corvos }: { ar: Ar; 
     ;(ar.u.uLimpa.value as THREE.Vector2).set(lerp(LAMPARINA.bolha), lerp(LAMPARINA.limpa))
   })
 
-  return <Testar chunks={{}} levels={1} ambiente="exterior" areas={[]} inicio={INICIO} yaw={Math.PI} portas={portas} semLuz
+  return <Testar chunks={gralhas} levels={1} ambiente="exterior" areas={[]} inicio={INICIO} yaw={Math.PI} portas={portas} semLuz
     onTravado={tela.onTravado} onDica={tela.onDica} onMira={tela.onMira} onEscuro={tela.onEscuro} onHud={tela.onHud} onSair={tela.onSair} aoMontar={aoMontar} />
 }

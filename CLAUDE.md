@@ -52,6 +52,7 @@ O projeto começou pelo **Modo desenvolvedor → Criador de mapas**.
 ```bash
 npm install        # uma vez
 npm run dev        # http://localhost:5173 — o botão Salvar do criador de mapas só funciona aqui
+npm run dev:celular # o mesmo, visível na rede Wi-Fi: o celular abre o endereço "Network" que ele mostra
 npm run build      # checa os tipos (tsc -b) e gera dist/
 npm run typecheck  # só os tipos
 ```
@@ -174,7 +175,9 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            numa fase, dá ao roteiro o controle do agente (AgenteNaFase: ferir, engolir, cuspir, a gosma, o ponto de volta)
   tempo.ts                 o relógio da luta: a pausa no impacto e a câmera lenta da esquiva perfeita (escalaAgente, escalaInimigos)
   Desempenho.tsx           o medidor de uma cena de jogo: os quadros por segundo e, com F3, o detalhe (desenhos, triângulos,
-                           memória da placa, nível, lâmpadas)
+                           memória da placa, nível, lâmpadas); alimenta o gravador.ts (enquanto se joga, guarda as quedas de fps
+                           e o que estava na vista, o palpite da causa; fica no localStorage) e o RelatorioDesempenho.tsx
+                           mostra (o gráfico, as quedas, copiar o relatório: no painel do Protótipo visual)
   player/                  o agente: modelo.ts (liga modelos/agente.bbmodel no esqueleto), animacao.ts, maos.ts (os dedos),
                            arma.ts (a arma na mão; a escopeta com as duas mãos ou no ombro; a besta com as duas mãos, a travessa de luz armando no trilho; o frasco
                            da pistola com o calor; a principal e a secundária: o Q alterna, a roda de armas escolhe), lamparina.ts (na cintura, acesa; o C ergue e baixa: a mão esquerda, o feixe), proteluz.ts (os braceletes nos
@@ -253,7 +256,8 @@ src/game/                  (já existem: Testar.tsx, player/, input/, world/, we
                            mundo e os instantes das entidades) e Remoto.tsx (o outro jogador, movido pelas poses)
   hud/                     Hud.tsx + hud.css: o HUD conceito C (a vida e o fôlego, os kits, a arma, as barras do chefe); o jogo
                            conta a cada quadro (EstadoHud) e ele só muda o que mudou; a roda de armas (a rodinha do mouse); as legendas vêm depois
-  input/                   acoes.ts: ações do jogador (teclado e mouse; depois controle e toque): o jogo lê ações, nunca teclas
+  input/                   acoes.ts: ações do jogador (teclado, mouse e toque; depois controle): o jogo lê ações, nunca teclas;
+                           ControlesToque.tsx + toque.css: os controles na tela dos aparelhos de toque (o joystick, o olhar, os botões)
   world/                   grade.ts (a grade de passos: o caminho pela casa, A*, e até onde um som chega; docs/mae-perseguidora.md), colisao.ts (paredes, portas, móveis, corrimão, chão, escadas, braço da câmera, a beirada do mapa sem chão, os bloqueios do roteiro), portas.ts (abrir e fechar
                            com E; a Mãe abre devagar: abrirPorta, o estado vivo das portas, onde fica a maçaneta); depois carregar por blocos
 src/chapters/cap0/         (já existe) o capítulo 0: cenas/ (escritorio.ts, a cena 1; instalacao.ts, a cena 2, com o alarme; comum.ts, o

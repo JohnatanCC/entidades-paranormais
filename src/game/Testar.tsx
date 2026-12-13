@@ -17,7 +17,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LEVEL_H, type AreaAmbiente, type Chunk, type Opening } from '../maps/types'
 import { getSettings, setSettings, useSettings } from '../settings/settings'
-import { Acoes } from './input/acoes'
+import { Acoes, ehToque } from './input/acoes'
 import { ganchos } from '../dev/ganchos'
 import { novaSombraDeChao } from './corpo/sombraDeChao'
 import { Iluminacao } from './luz/Iluminacao'
@@ -338,7 +338,10 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     const el = gl.domElement
     scene.add(agente.root, sombra, balas.grupo, impactos.grupo, orbes.grupo, luzes.grupo, granadas.malha)
     acoes.ligar(el)
-    const clique = () => { if (document.pointerLockElement !== el) { try { const r = el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* sem trava: segue sem olhar com o mouse */ } } }
+    // no toque não há cursor para travar: joga-se direto, com os controles na tela (input/ControlesToque.tsx)
+    const toque = ehToque()
+    if (toque) { est.current.travou = true; travRef.current(true) }
+    const clique = () => { if (!toque && document.pointerLockElement !== el) { try { const r = el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* sem trava: segue sem olhar com o mouse */ } } }
     const trava = () => {
       const travado = document.pointerLockElement === el
       if (travado) est.current.travou = true
@@ -451,7 +454,7 @@ export function Testar({ chunks, levels, ambiente, semChao, areas, inicio, yaw, 
     const carregando = s.carga >= 0, naMira = quer || carregando // carregando, a mira aparece e a câmera fecha
     j.mira = naMira || defende // defendendo, anda devagar e vira para onde a câmera olha, como mirando
     passoJogador(j, acoes, s.camYaw, mundo, dt)
-    const primeira = getSettings().vista === 'primeira'
+    const primeira = ehToque() || getSettings().vista === 'primeira' // no toque, sempre nos olhos (13/dez, por enquanto)
     if (primeira && j.esquiva < 0 && !caido) j.yaw = s.camYaw // em primeira pessoa o corpo olha para onde a câmera olha
     // agarrado pela Mãe: arrastado pelas pernas até ela, sempre virado para ela (caiu: ela larga)
     if (caido) { s.puxa = null; j.puxado = false }

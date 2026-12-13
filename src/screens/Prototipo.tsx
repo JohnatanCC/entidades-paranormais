@@ -16,6 +16,8 @@ import { aplicarNevoa, DIA, DIR_LUA, NEVOAS, novoAr, type Camadas, type Nevoa } 
 import { montarNevoa } from '../dev/prototipo/nevoa'
 import { Passeio, type Tela } from '../dev/prototipo/Passeio'
 import { Hud, type EstadoHud } from '../game/hud/Hud'
+import { ControlesToque } from '../game/input/ControlesToque'
+import { ehToque } from '../game/input/acoes'
 import { Medicao, type Resultado } from '../dev/prototipo/Medicao'
 import { altura, animarLampadas, montarCemiterio, piso } from '../dev/prototipo/cemiterio'
 import { carregarLowpoly, nomesLowpoly } from '../dev/prototipo/lowpoly'
@@ -25,6 +27,7 @@ import { montarCorvos } from '../dev/prototipo/corvos'
 import { assarSombra, LADO_SOMBRA } from '../dev/prototipo/sombra'
 import { descartarCeuProto, novoCeuProto } from '../dev/prototipo/ceu'
 import { Desempenho } from '../game/Desempenho'
+import { RelatorioDesempenho } from '../game/RelatorioDesempenho'
 import { GanchosDaTela } from '../dev/GanchosDaTela'
 import { canvasDoNivel, NIVEIS, nivelAtual, useDefinicao, type Qualidade } from '../render/qualidade'
 import { setSettings, useSettings } from '../settings/settings'
@@ -94,8 +97,9 @@ export function Prototipo({ go }: { go: Go }) {
   const [carregado, setCarregado] = useState(false)
   useEffect(() => { let vivo = true; carregarLowpoly().then(() => vivo && setCarregado(true)); return () => { vivo = false } }, [])
   const trocarEstilo = (e: Estilo) => { if (e === 'blocos') setEstilo(e); else carregarLowpoly().then(() => setEstilo(e)) }
-  // o Matheus andando (a câmera do jogo) ou a câmera solta, de longe; no celular começa solta (o Matheus pede teclado)
-  const [andar, setAndar] = useState(() => !window.matchMedia('(pointer: coarse)').matches)
+  // o Matheus andando (a câmera do jogo) ou a câmera solta, de longe; no toque, andando ocupa a tela inteira, com os
+  // controles na tela (a pausa volta para a câmera solta e o painel)
+  const [andar, setAndar] = useState(true), toque = ehToque()
   const [medindo, setMedindo] = useState(false)
   const [passo, setPasso] = useState('')
   const [tabela, setTabela] = useState<{ r: Resultado[]; info: string } | null>(null)
@@ -108,14 +112,15 @@ export function Prototipo({ go }: { go: Go }) {
   const [mirando, setMirando] = useState(false)
   const [escuro, setEscuro] = useState(0)
   const hud = useRef<((e: EstadoHud) => void) | null>(null)
-  const onHud = useCallback((e: EstadoHud) => hud.current?.(e), [])
+  const hudToque = useRef<((e: EstadoHud) => void) | null>(null)
+  const onHud = useCallback((e: EstadoHud) => { hud.current?.(e); hudToque.current?.(e) }, [])
   const sair = useCallback(() => { setAndar(false); setTravado(false); setDica(null); setMirando(false); setEscuro(0) }, [])
   const tela = useMemo<Tela>(() => ({ onTravado: setTravado, onDica: setDica, onMira: setMirando, onEscuro: setEscuro, onHud, onSair: sair }), [onHud, sair])
   const marca = (k: keyof Camadas, nome: string) => (
     <label><input type="checkbox" checked={camadas[k]} onChange={(ev) => setCamadas({ ...camadas, [k]: ev.target.checked })} /> {nome}</label>
   )
   return (
-    <div className="vermodelo prototipo-tela">
+    <div className={toque && andar ? 'vermodelo prototipo-tela cheia' : 'vermodelo prototipo-tela'}>
       <header className="topo">
         <span className="titulo">Protótipo visual</span>
         <span className="nome">O cemitério à noite · a luz e o chão do small-magic no CROS (os modelos: modelos/cemiterio/)</span>
@@ -133,6 +138,8 @@ export function Prototipo({ go }: { go: Go }) {
         {andar && mirando && <div className="mira-ponto" />}
         {andar && <div className={escuro >= 1 ? 'escuro-teste ligado' : 'escuro-teste'} style={{ opacity: escuro }} />}
         {andar && <Hud painel={hud} />}
+        {andar && toque && <ControlesToque painel={hudToque} usar={!!dica} />}
+        {andar && toque && <pre className="fps-toque">{medida}</pre>}
         <div className="ajuda">{andar
           ? (travado
             ? 'WASD anda · Shift corre · Espaço esquiva · Q troca a arma · rodinha: a roda de armas · R recarrega · direito mira, esquerdo atira · C a lamparina · X defende (a Proteluz) · V ombro ou primeira pessoa · J dano, F kit, K cai, L a Lara · Esc sai'
@@ -176,6 +183,7 @@ export function Prototipo({ go }: { go: Go }) {
           <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{medida}</pre>
           <button className="bt" disabled={medindo} onClick={comecarMedir}>{medindo ? 'Medindo…' : 'Medir (30 s)'}</button>
           {passo && <span>{passo}</span>}
+          <RelatorioDesempenho />
           {tabela && <>
             <span>{NIVEIS[nivelAtual()].nome} · {nevoa === 'densa' ? 'névoa densa' : 'noite clara'} · {tabela.info}</span>
             <table className="medicao">

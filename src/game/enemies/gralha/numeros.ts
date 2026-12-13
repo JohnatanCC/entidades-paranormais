@@ -43,9 +43,9 @@ export const SOPRO = { nuvens: 12, cor: '#0b0910', vel: [1.2, 3.2], freia: 3.5, 
 
 // pousada (em pé): o corpo erguido (corpo, rad) com o pescoço esticado para cima (pescoco), as asas fechadas junto ao
 // corpo (asas, varre, rad), as pernas para baixo (pernas, rad), a cauda (rad); entra = o quão depressa pousa; a cabeça
-// vira aos trancos: de quanto em quanto tempo (tique, s) e até onde (girar, tombar, rad); altura = o corpo acima do
-// chão (m, na escala 1)
-export const POUSADA = { corpo: -0.55, pescoco: -0.6, asas: -0.2, varre: 1.2, pernas: -1.05, cauda: 0.35, entra: 6, tique: [0.5, 1.8], girar: 0.7, tombar: 0.35, altura: 0.27 }
+// vira aos trancos: de quanto em quanto tempo (tique, s) e até onde (girar, tombar, rad); altura = o ponto do modelo
+// acima do chão (m, na escala 1: as pontas dos dedos, medidas na pose pousada; entidades/Entidades.tsx ergue a casa)
+export const POUSADA = { corpo: -0.55, pescoco: -0.6, asas: -0.2, varre: 1.2, pernas: -1.05, cauda: 0.35, entra: 6, tique: [0.5, 1.8], girar: 0.7, tombar: 0.35, altura: 0.33 }
 
 // planar de vez em quando: a cada intervalo (s, sorteado), por `dura` s; as asas abertas um pouco para cima (rad)
 export const PLANAR = { intervalo: [2.5, 5], dura: [0.7, 1.4], asas: 0.16 }

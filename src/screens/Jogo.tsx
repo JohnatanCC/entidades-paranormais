@@ -22,6 +22,8 @@ import { Roteiro as RoteiroInimigos } from '../chapters/demo-inimigos/Roteiro'
 import type { AgenteNaFase, Rede } from '../game/Testar'
 import { BarrasDoChefe, Hud, type EstadoHud } from '../game/hud/Hud'
 import { SettingsScreen } from './SettingsScreen'
+import { ControlesToque } from '../game/input/ControlesToque'
+import { ehToque } from '../game/input/acoes'
 
 /** Os roteiros das fases, pelo mapa: as duas demos. A dois só a Demo · Inimigos por enquanto (a Intro a dois é a próxima
  *  etapa: docs/teste-online.md). */
@@ -68,7 +70,9 @@ export function Jogo({ go, mapa, rede, extras, deslocar = 0, sair: aoSair }: { g
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [pausado, config, continuar])
-  const hud = useRef<((e: EstadoHud) => void) | null>(null), onHud = useCallback((e: EstadoHud) => hud.current?.(e), [])
+  // o HUD e os controles de toque (o kit aparece com a vida baixa) leem o mesmo estado
+  const hud = useRef<((e: EstadoHud) => void) | null>(null), hudToque = useRef<((e: EstadoHud) => void) | null>(null)
+  const onHud = useCallback((e: EstadoHud) => { hud.current?.(e); hudToque.current?.(e) }, [])
   // o roteiro recebe o controle do agente (do Testar); a linha dele aparece no alto
   const jogo = useRef<AgenteNaFase | null>(null), [roteiro, setRoteiro] = useState<TextoRoteiro | null>(null)
   const aoMontar = useCallback((c: AgenteNaFase) => { jogo.current = c }, [])
@@ -99,6 +103,7 @@ export function Jogo({ go, mapa, rede, extras, deslocar = 0, sair: aoSair }: { g
       <div className={escuro >= 1 ? 'escuro-teste ligado' : 'escuro-teste'} style={{ opacity: escuro }} />
       <pre className="desempenho-teste" ref={desempenho} />
       <Hud painel={hud} />
+      {ehToque() && !pausado && <ControlesToque painel={hudToque} usar={!!dica} />}
       {roteiro?.chefe && <BarrasDoChefe chefe={roteiro.chefe} />}
       {!travado && !pausado && <div className="teste-b"><b>{meta.nome}</b><span>Clique para jogar · Esc pausa</span></div>}
       {pausado && !config && (

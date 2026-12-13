@@ -33,7 +33,7 @@ import { animarGralha, atacar, estourarGralha, ferir as ferirGralha, pousar } fr
 import { novosEfeitosGralha, passoEfeitosGralha } from '../enemies/gralha/efeitos'
 import { novaCacadora, perseguir, type Cacadora } from '../enemies/gralha/ia'
 import { montarGralha, type Gralha } from '../enemies/gralha/modelo'
-import { ATAQUE } from '../enemies/gralha/numeros'
+import { ATAQUE, POUSADA } from '../enemies/gralha/numeros'
 import { ouvirGralha } from '../enemies/gralha/sons'
 import { andarNoMundo, girarPara } from '../enemies/luta'
 import { encurtar, esticado } from '../enemies/mae/golpes'
@@ -132,7 +132,8 @@ export function Entidades({ chunks, fase, rede, portas }: { chunks: Chunk[]; fas
   function novaGralha(casa: THREE.Vector3 | null, vira: number): GralhaViva {
     const g = montarGralha()
     const v: GralhaViva = { casa, vira, g, caca: null, morta: !casa, foco: novoFoco(), alvo: { c: new THREE.Vector3(), m: new THREE.Vector3(0.3, 0.25, 0.3), acerta: () => {} } }
-    if (casa) { g.root.position.copy(casa); g.root.rotation.y = vira; pousar(g, true) } else g.root.visible = false
+    // a casa é o chão onde ela pousa; o ponto do modelo fica acima dele (os dedos, na pose pousada: POUSADA.altura)
+    if (casa) { g.root.position.copy(casa).y += POUSADA.altura; g.root.rotation.y = vira; pousar(g, true) } else g.root.visible = false
     v.alvo.acerta = (dano) => {
       if (v.morta || pediu('g', v, dano)) return
       bateu(v.foco, atirador(), dano)
@@ -478,7 +479,7 @@ export function Entidades({ chunks, fase, rede, portas }: { chunks: Chunk[]; fas
           }
           // as do mapa voltam e pousam no lugar delas
           r.position.lerp(v.casa, 1 - Math.exp(-1.5 * dt))
-          if (r.position.distanceTo(v.casa) < 0.3) { v.caca = null; r.position.copy(v.casa); r.rotation.y = v.vira; pousar(g, true) }
+          if (r.position.distanceTo(v.casa) < 0.3) { v.caca = null; r.position.copy(v.casa).y += POUSADA.altura; r.rotation.y = v.vira; pousar(g, true) }
         }
       }
       // a bicada: pega quem estiver perto do bico (o peito de qualquer um)

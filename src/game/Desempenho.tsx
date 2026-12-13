@@ -2,7 +2,8 @@
 // detalhe (o tempo de cada quadro, o que foi desenhado, o que está na memória da placa, o nível de qualidade, as
 // lâmpadas). O "processador mandando desenhar" é o tempo gasto dentro das chamadas de desenho: se ele é pequeno perto do
 // quadro, quem limita é a placa de vídeo (pixels, sombras, passadas); se é grande, são as chamadas de desenho.
-// Não desenha nada na cena: manda o texto para quem mostra (onTexto), quatro vezes por segundo.
+// Não desenha nada na cena: manda o texto para quem mostra (onTexto), quatro vezes por segundo. E alimenta o gravador
+// (gravador.ts: as quedas e o que estava na vista).
 // Os números de "desenhos" e "triângulos" são do quadro inteiro, com tudo o que o quadro desenha a mais: as sombras
 // (cada lâmpada com sombra desenha a cena seis vezes) e as passadas do bloom.
 import { useEffect, useRef } from 'react'
@@ -12,6 +13,7 @@ import { ASSADA } from '../render/assada'
 import { NIVEIS, nivelAtual, personalizado } from '../render/qualidade'
 import { contarSombras } from '../render/sombras'
 import { getSettings } from '../settings/settings'
+import { anotarQuadro, comecarGravacao } from './gravador'
 
 const JANELA = 120 // quantos quadros entram na média
 const LUZES = { nao: 'de verdade', assada: 'assadas', mista: 'mistas' }
@@ -19,10 +21,11 @@ const mil = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(2).replace('.', ',') + 
 const ms = (s: number) => (s * 1000).toFixed(1).replace('.', ',')
 
 export function Desempenho({ onTexto }: { onTexto: (texto: string) => void }) {
-  const gl = useThree((s) => s.gl)
+  const gl = useThree((s) => s.gl), cena = useThree((s) => s.scene), camera = useThree((s) => s.camera)
   const m = useRef({ dts: new Float32Array(JANELA), cpu: new Float32Array(JANELA), i: 0, n: 0, desde: 0, detalhe: false, tam: new THREE.Vector2(), desenhando: 0 })
   const texto = useRef(onTexto); texto.current = onTexto
 
+  useEffect(() => { comecarGravacao() }, [])
   // F3 abre e fecha o detalhe (como o do Minecraft)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); m.current.detalhe = !m.current.detalhe; m.current.desde = 1 } }
@@ -43,6 +46,7 @@ export function Desempenho({ onTexto }: { onTexto: (texto: string) => void }) {
     const M = m.current, I = gl.info
     const desenhos = I.render.calls, triangulos = I.render.triangles // o quadro que acabou
     I.reset()
+    anotarQuadro(dt, desenhos, triangulos, M.desenhando / 1000, gl, cena, camera)
     M.dts[M.i] = dt; M.cpu[M.i] = M.desenhando / 1000; M.desenhando = 0; M.i = (M.i + 1) % JANELA; M.n = Math.min(JANELA, M.n + 1)
     if ((M.desde += dt) < 0.25) return
     M.desde = 0

@@ -1,5 +1,5 @@
 // As ações do jogador. O jogo lê AÇÕES (mover, correr, esquivar, olhar, mirar, atirar), nunca teclas: assim o controle e o toque
-// (celular) entram depois sem mexer no agente. Por enquanto, teclado e mouse:
+// (celular) entram sem mexer no agente. Teclado e mouse, e o toque (13/dez: ControlesToque.tsx, só nos aparelhos de toque):
 //   WASD / setas = mover · Shift = correr · Espaço = esquivar · E = interagir (portas) · Q = a principal e a secundária
 //   a rodinha do mouse (apertar) = a roda de armas (o Tab também) · R = recarregar
 //   F = kit médico · C = erguer e baixar a lamparina · X segurado = defender com a Proteluz (com ela na mão: o direito defende, o esquerdo segurado carrega o tiro de luz e o Q joga a granada) · mouse (com o cursor travado) = olhar
@@ -7,6 +7,12 @@
 // a roda de armas: o ponteiro vai até `raio` px do meio; a menos de `meio` px, não aponta nenhuma fatia; soltar a rodinha
 // antes de `toque` s sem apontar nada deixa a roda aberta (um toque rápido: escolhe com um clique)
 const RODA = { raio: 70, meio: 14, toque: 0.3 }
+
+/** O aparelho é de toque (o dedo é o ponteiro principal: celular, tablet): o jogo mostra os controles na tela. */
+export const ehToque = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+// as ações ligadas agora (a do jogo aberto; null na pausa): os controles de toque, fora do Canvas, escrevem nela
+let ativa: Acoes | null = null
+export const acoesAtivas = () => ativa
 
 export class Acoes {
   private teclas = new Set<string>()
@@ -17,6 +23,8 @@ export class Acoes {
   private botoes = 0 // os botões do mouse apertados: 1 = esquerdo, 2 = direito
   private alvo: HTMLElement | null = null
   private fora: (() => void)[] = []
+  private joy: [number, number] = [0, 0] // o joystick de toque: x = direita, z = frente (−1 a 1)
+  private joyCorre = false // o joystick levado até a borda: corre
 
   ligar(alvo: HTMLElement) {
     const kd = (e: KeyboardEvent) => {
@@ -56,6 +64,7 @@ export class Acoes {
     const menu = (e: Event) => e.preventDefault() // o botão direito é mirar, não o menu do navegador
     const blur = () => { this.teclas.clear(); this.botoes = 0; this.fecharRoda(false) }
     this.alvo = alvo
+    ativa = this
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
     window.addEventListener('mousemove', mm)
@@ -69,7 +78,26 @@ export class Acoes {
       window.removeEventListener('mousedown', md); window.removeEventListener('mouseup', mu); window.removeEventListener('auxclick', aux); alvo.removeEventListener('contextmenu', menu)
     })
   }
-  desligar() { this.fora.forEach((f) => f()); this.fora = []; this.teclas.clear(); this.botoes = 0; this.alvo = null; this.lampada = false; this.fecharRoda(false) }
+  desligar() {
+    this.fora.forEach((f) => f()); this.fora = []; this.teclas.clear(); this.botoes = 0; this.alvo = null; this.lampada = false; this.fecharRoda(false)
+    this.joy = [0, 0]; this.joyCorre = false
+    if (ativa === this) ativa = null
+  }
+
+  // ---------- o toque (ControlesToque.tsx): cada botão faz o que a tecla dele faz ----------
+  /** Um botão de toque apertado ou solto, como a tecla `code` (Space, KeyE, KeyR, KeyF, KeyQ, KeyC, KeyX, Tab). */
+  toqueTecla(code: string, baixo: boolean) {
+    if (code === 'Tab') { if (baixo) this.abrirRoda(); else this.fecharRoda(true); return }
+    if (!baixo) { this.teclas.delete(code); return }
+    this.apertou.add(code); this.teclas.add(code)
+    if (code === 'KeyC') this.lampada = !this.lampada
+  }
+  /** O joystick: para onde (x = direita, z = frente, até 1) e se corre. */
+  toqueMover(x: number, z: number, corre: boolean) { this.joy = [x, z]; this.joyCorre = corre }
+  /** O dedo arrastado na metade direita: gira a câmera (em pixels, como o mouse). */
+  toqueOlhar(dx: number, dy: number) { if (this.roda.aberta) this.moverRoda(dx, dy); else { this.dx += dx; this.dy += dy } }
+  /** O botão de atirar: segurado, mira e atira (o toque não tem o cursor travado). */
+  toqueAtirar(baixo: boolean) { if (baixo) { this.botoes |= 1; this.apertou.add('Mouse0') } else this.botoes &= ~1 }
 
   // ---------- a roda de armas (do laboratório): aperte a rodinha do mouse (ou o Tab) ----------
   // Segurando: aponte o mouse para a fatia e solte. Um toque rápido: ela fica aberta e o clique (ou a rodinha de novo)
@@ -106,9 +134,10 @@ export class Acoes {
 
   /** Para onde andar, relativo à câmera: x = direita, z = frente (de −1 a 1). */
   mover(): [number, number] {
+    if (this.joy[0] || this.joy[1]) return [this.joy[0], this.joy[1]]
     return [(this.tem('KeyD', 'ArrowRight') ? 1 : 0) - (this.tem('KeyA', 'ArrowLeft') ? 1 : 0), (this.tem('KeyW', 'ArrowUp') ? 1 : 0) - (this.tem('KeyS', 'ArrowDown') ? 1 : 0)]
   }
-  correr() { return this.tem('ShiftLeft', 'ShiftRight') }
+  correr() { return this.tem('ShiftLeft', 'ShiftRight') || this.joyCorre }
   /** Esquivar: true uma vez por aperto do Espaço. */
   esquivar() { const v = this.apertou.has('Space'); this.apertou.delete('Space'); return v }
   /** Interagir (abrir e fechar porta; depois, pegar e usar): true uma vez por aperto do E. */
@@ -127,8 +156,8 @@ export class Acoes {
   defender() { return this.tem('KeyX') }
   /** Mirar: o botão direito segurado. */
   mirar() { return (this.botoes & 2) !== 0 }
-  /** Atirar: o botão esquerdo segurado, com o cursor travado. */
-  atirar() { return (this.botoes & 1) !== 0 && !!this.alvo && document.pointerLockElement === this.alvo }
+  /** Atirar: o botão esquerdo segurado, com o cursor travado (no toque, o botão de atirar). */
+  atirar() { return (this.botoes & 1) !== 0 && !!this.alvo && (document.pointerLockElement === this.alvo || ehToque()) }
   /** Clicou o botão esquerdo (com o cursor travado): true uma vez por clique (cortar a recarga da escopeta). */
   clicou() { const v = this.apertou.has('Mouse0'); this.apertou.delete('Mouse0'); return v }
   /** O quanto o mouse andou desde a última leitura (em pixels). */
