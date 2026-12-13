@@ -39,10 +39,10 @@ export interface Tela {
   onEscuro: (e: number) => void; onHud: (e: EstadoHud) => void; onSair: () => void
 }
 
-export function Passeio({ ar, caixas, terreno, pular, tela, corvos }: { ar: Ar; caixas: Caixa[]; terreno: (x: number, z: number) => number; pular: THREE.Object3D[]; tela: Tela; corvos: Corvos | null }) {
+export function Passeio({ ar, caixas, terreno, pular, tela, corvos, gralhas: comGralhas = true }: { ar: Ar; caixas: Caixa[]; terreno: (x: number, z: number) => number; pular: THREE.Object3D[]; tela: Tela; corvos: Corvos | null; gralhas?: boolean }) {
   const scene = useThree((s) => s.scene)
   const portas = useMemo<PortasVivas>(() => new Map(), [])
-  const gralhas = useMemo(() => blocoDasGralhas(terreno), [terreno])
+  const gralhas = useMemo(() => (comGralhas ? blocoDasGralhas(terreno) : {}), [terreno, comGralhas])
   const fase = useRef<AgenteNaFase | null>(null)
   // os corvos (corvos.ts) entram nos alvos: a bala passa por eles, mas avisa (o tiro mata, o tiro perto assusta)
   const aoMontar = useMemo(() => (c: AgenteNaFase) => { c.mundo.caixas.push(...caixas); c.mundo.terreno = terreno; if (corvos) c.alvos.push(...corvos.alvos); fase.current = c }, [caixas, terreno, corvos])
