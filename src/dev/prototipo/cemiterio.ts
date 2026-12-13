@@ -22,6 +22,27 @@ function textura(nome: string) {
   return t
 }
 
+/** O chão (13/dez): um ponto por metro onde se anda (o relevo e as bases dos prédios batem com a altura do Matheus) e um a
+ *  cada CHAO.fora m além de CHAO.dentro m do centro, onde a névoa já esconde (eram 80 mil triângulos, um por meio metro
+ *  quadrado até a beira do mundo). */
+const CHAO = { dentro: 48, fora: 4 }
+function malhaDoChao() {
+  const lado: number[] = [] // de dentro para fora, de um lado; o outro é o espelho
+  for (let x = 1; x <= CHAO.dentro; x++) lado.push(x)
+  for (let x = CHAO.dentro + CHAO.fora; x <= TAM / 2; x += CHAO.fora) lado.push(x)
+  const xs = [...lado.map((x) => -x).reverse(), 0, ...lado]
+  const n = xs.length, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx: number[] = []
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, x = xs[i], z = xs[j]
+    pos.set([x, altura(x, z), z], k * 3); uv.set([i / (n - 1), 1 - j / (n - 1)], k * 2)
+    if (i < n - 1 && j < n - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx)
+  geo.computeVertexNormals()
+  return geo
+}
+
 /** O tamanho do mundo (m), a cerca e a praça. */
 const TAM = 200, CERCA = 37, PRACA = 18, ANEL = 23, PORTAO = 2.1
 
@@ -351,11 +372,8 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   por('cova-aberta', 29, 9, -1.2); por('caixao', 30.2, 7.6, -1.2, -0.45, 0.1); por('monte-terra', 27.4, 10.6, -0.6); por('pa', 28.2, 11.9, 0.4, 0.15, 0.1)
   por('picareta', -26, -14.2, 1.1, 0.2)
 
-  // ---- o chão
-  const geo = new THREE.PlaneGeometry(TAM, TAM, 200, 200); geo.rotateX(-Math.PI / 2)
-  const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) pos.setY(i, altura(pos.getX(i), pos.getZ(i)))
-  geo.computeVertexNormals()
+  // ---- o chão: o relevo numa malha só
+  const geo = malhaDoChao()
   const extra = { tTipos: { value: tipos }, tGrama: { value: textura('grama') }, tTerra: { value: textura('cascalho') }, tPedra: { value: textura('pedra') }, tCova: { value: textura('cinza') }, uMapa: { value: new THREE.Vector3(-TAM / 2, -TAM / 2, 1 / TAM) } }
   const matChao = pintado(ar, {
     chave: 'proto-chao', extra, arNoVertice: true,
@@ -390,6 +408,7 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   const mats = new Map<string, THREE.Material>()
   const material = (chave: string, fazer: () => THREE.Material) => { let m = mats.get(chave); if (!m) { m = fazer(); mats.set(chave, m); descartes.push(m) } return m }
   const blocos = new Map<string, THREE.BufferGeometry[]>()
+  const conteudo = new Map<string, Record<string, number>>() // o que cada bloco juntou: triângulos por modelo (o gravador de desempenho mostra)
   for (const [nome, lista] of copias) {
     if (estilo !== 'lowpoly' && SO_LOWPOLY.has(nome)) continue // não têm modelo do Blockbench
     const corpo: THREE.BufferGeometry[] = [], luz: THREE.BufferGeometry[] = []
@@ -429,6 +448,7 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
           const chave = `${Math.floor(mm.elements[12] / 16)},${Math.floor(mm.elements[14] / 16)},${brilha ? 1 : 0}`
           const balde = blocos.get(chave) ?? []; blocos.set(chave, balde)
           balde.push(plana.clone().applyMatrix4(mm))
+          const c = conteudo.get(chave) ?? {}; conteudo.set(chave, c); c[nome] = (c[nome] ?? 0) + plana.attributes.position.count / 3
         }
         if (plana !== geo) plana.dispose()
         geo.dispose(); continue
@@ -445,7 +465,7 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
     const brilha = chave.endsWith(',1'), mapa = lowpoly('igreja')?.mapa ?? null
     const geo = juntar(geos)
     const malha = new THREE.Mesh(geo, material(brilha ? 'brilho' : 'comum', () => (brilha ? brilho(ar, mapa, 2.2) : materialDoModelo(ar, '', mapa))))
-    malha.name = 'bloco ' + chave; grupo.add(malha); descartes.push(geo)
+    malha.name = 'bloco ' + chave; malha.userData.conteudo = conteudo.get(chave); grupo.add(malha); descartes.push(geo)
   }
 
   // ---- as 4 lâmpadas: os dois lampiões do portão e as velas do altar e do mausoléu (a quinta é a lamparina)

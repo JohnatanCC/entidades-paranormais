@@ -88,6 +88,7 @@ button { font: inherit; color: inherit; }
 .gravador svg { width: 100%; height: 44px; background: rgba(0, 0, 0, .3); }
 .gravador pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .gravador .linha { display: flex; gap: 6px; }
+.gravador-texto { width: 100%; height: 220px; resize: none; font: 11px/1.4 var(--body); color: var(--cream); background: rgba(0, 0, 0, .4); border: 1px solid var(--amber); }
 .vermodelo .painel section { display: flex; flex-direction: column; gap: 6px; }
 .vermodelo .painel b { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .06em; color: var(--amber); text-transform: uppercase; }
 .vermodelo .opcoes { display: flex; flex-wrap: wrap; gap: 4px; }

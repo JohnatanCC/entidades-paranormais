@@ -339,10 +339,11 @@ def grade():
     """Um metro de cerca (repetido em volta do cemitério: poucos triângulos): a mureta, as lanças, as travessas e os arcos."""
     m = Modelo('grade', semente=45)
     # 13/dez: 450 -> 220 triângulos (são 190 cópias): sem o corte da grade do mundo e sem as faces escondidas (as pontas
-    # que entram nos pilares, o pé no chão, as juntas da lança com a mureta e com a ponta)
+    # que entram nos pilares, o pé no chão, as juntas da lança com a mureta e com a ponta); depois -> 188: os arcos em dois
+    # trechos (eram três; com 2,4 cm de grossura, de longe não se vê a diferença) e o musgo sem a face de baixo
     m.cortar = False
     m.tirar(m.caixa('blocos', (0, 0, 0.1), (1.0, 0.22, 0.2), torto=0.004, chanfro=0), (1, 0, 0), (-1, 0, 0), (0, 0, -1))
-    m.caixa('pedra-musgo', (0.2, 0, 0.205), (0.45, 0.2, 0.02), torto=0.004, chanfro=0)
+    m.tirar(m.caixa('pedra-musgo', (0.2, 0, 0.205), (0.45, 0.2, 0.02), torto=0.004, chanfro=0), (0, 0, -1))
     for z in (0.33, 1.1):
         m.tirar(m.caixa('ferro', (0, 0, z), (1.0, 0.04, 0.045), chanfro=0), (1, 0, 0), (-1, 0, 0))
     xs = [-0.415 + i * 0.166 for i in range(6)]
@@ -352,8 +353,8 @@ def grade():
         dx = math.sin(math.radians(torta)) * 0.54
         m.tubo('ferro', [Vector((x + dx, 0, 1.27)), Vector((x + dx * 1.1, 0, 1.39))], [0.045, 0.004], lados=4, fase=PONTA, tampa=False)
     for a, b in zip(xs, xs[1:]):  # os arcos entre as lanças, embaixo da travessa de cima
-        arco = m.arco(4, (a + b) / 2, 1.0, (b - a) / 2, 0.08, math.pi, 0)
-        m.tubo('ferro', [Vector((x, 0, z)) for x, z in arco], [0.012] * 4, lados=3, tampa=False)
+        arco = m.arco(3, (a + b) / 2, 1.0, (b - a) / 2, 0.08, math.pi, 0)
+        m.tubo('ferro', [Vector((x, 0, z)) for x, z in arco], [0.012] * 3, lados=3, tampa=False)
     return m
 
 
