@@ -228,6 +228,18 @@ def ferro(sorte):
     return img
 
 
+def estatua(sorte, base=(0.35, 0.33, 0.40)):
+    """A pedra das estátuas (14/dez, a pedido: igual à dos tijolos): a face de um bloco sem o rejunte, os mesmos 5 tons
+    e o mesmo ruído calmo, com manchas grandes de tom (a pedra que envelheceu por partes) e umas rachaduras curtas.
+    Nada de veios nem pintas soltas: era o que deixava o mármore granulado ao lado dos blocos."""
+    T = _tons(base, 5)
+    fino, grande = _ruido(sorte, 16), _ruido(sorte, 3)
+    img = [[T[_quantiza(0.5 + 0.25 * (fino(x, y) - 0.5) + 0.2 * (grande(x, y) - 0.5) + 0.1 * (sorte.random() - 0.5), 5)]
+            for x in range(N)] for y in range(N)]
+    _rachaduras(img, sorte, 2, T[0], (3, 6))
+    return img
+
+
 def blocos(sorte, base=(0.35, 0.33, 0.40)):
     """Os blocos de pedra (o pilar, o mausoléu, a capela): 4 fileiras de 8 px (25 cm) por metro, os blocos de 16 px
     desencontrados, a borda de cima mais clara, o rejunte escuro com musgo em alguns pontos."""
@@ -611,6 +623,7 @@ NOVAS = {
     'agua': agua,
     'penas': penas,
     'folhas-flores': folhas_flores,
+    'pedra-estatua': estatua,  # 14/dez, a pedido: as estátuas na pedra dos tijolos
 }
 
 

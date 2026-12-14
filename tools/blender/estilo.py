@@ -45,6 +45,7 @@ FAMILIAS = {
     'luz': os.path.join(PINTADAS, 'vidro-aceso.png'),  # o que acende (o vidro do lampião): vai no material "luz"
     'penas': os.path.join(PINTADAS, 'penas.png'),  # o corvo do cenário (depois da luz: as células de antes não mudam)
     'folhas-flores': os.path.join(PINTADAS, 'folhas-flores.png'),  # 14/dez: o arbusto com as flores pintadas
+    'estatua': os.path.join(PINTADAS, 'pedra-estatua.png'),  # 14/dez: as estátuas, lisas e no tom dos tijolos
 }
 CELULA = {nome: i for i, nome in enumerate(FAMILIAS)}
 # 14/dez: 8 x 8 células (256 px), com lugar para as estampas; mudou aqui, muda o celula() do cemiterio.ts

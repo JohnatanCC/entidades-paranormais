@@ -634,27 +634,55 @@ def mausoleu_pequeno():
     return m
 
 
+# ---- as estátuas (14/dez, a pedido: estavam estranhas): a figura na pedra dos tijolos ('estatua': a face de um bloco, sem o rejunte; era a pedra
+# manchada, um vulto marrom), em peças retas de poucos lados, como as lápides; a cabeça é um bloco (a bola
+# facetada parecia uma pedra preciosa); as penas das asas e o quadrifólio do pedestal pintados.
+ASA = [(0.12, 2.75), (0.3, 3.3), (0.5, 3.82), (0.64, 3.45), (0.67, 2.9), (0.6, 2.2), (0.5, 1.7), (0.4, 1.86), (0.3, 1.78),
+       (0.18, 2.3)]  # o contorno da asa direita (x z): o ombro, a ponta no alto, as penas compridas embaixo
+
+
+def _pinta_asa():
+    """As penas da asa na pedra da estátua, de leve (14/dez, a pedido: limpo, sem contorno forte): duas fileiras de
+    escamas em cima e os sulcos das penas compridas embaixo, só um tom mais escuros que a pedra e sem a beirada clara."""
+    img = texturas.estatua(random.Random(197)) + texturas.estatua(random.Random(199))
+    T = texturas._tons((0.35, 0.33, 0.40), 5)
+    T = [T[1], T[1], T[2], T[2], T[2], T[2]]  # o sulco T[1]; embaixo dele, o tom do meio (nada de brilho)
+    linhas = []
+    for k, z in enumerate((3.35, 2.95)):  # as fileiras de escamas, desencontradas
+        x, fila = 0.1 + (k % 2) * 0.07, []
+        while x < 0.72:
+            fila += [(x, z), (x + 0.07, z - 0.08)]
+            x += 0.14
+        linhas.append(fila)
+    for x in (0.24, 0.36, 0.48, 0.6):  # as penas compridas, do meio até a ponta de baixo
+        linhas.append([(x, 2.5), (x - 0.02, 1.75)])
+    _entalhe(img, 'anjo-asa', linhas, T)
+    return img
+
+
+estampa('anjo-asa', cel=(5, 3), tam=(1, 2), u=(0.1, 0.7), v=(1.66, 3.86), pintar=_pinta_asa)
+
+
 def anjo():
-    """O anjo que chora (3,8 m): o pedestal, a túnica em pregas, as mãos no rosto, a cabeça baixa e as asas de penas."""
+    """O anjo que chora (3,8 m): o pedestal, a túnica, as mãos no rosto, a cabeça baixa e as asas de penas.
+    14/dez: 640 -> uns 250 triângulos."""
     m = Modelo('anjo', semente=55)
-    m.caixa('pedra-musgo', (0, 0, 0.12), (1.3, 1.3, 0.24), facetas=1, torto=0.01)
-    m.caixa('blocos', (0, 0, 0.6), (1.0, 1.0, 0.72), facetas=1, torto=0.008)
-    m.caixa('pedra', (0, 0, 1.02), (1.14, 1.14, 0.12), facetas=1, torto=0.006)
-    # a túnica: um tubo de 7 lados que estreita até a cintura, torto para as pregas
-    m.tubo('pedra', [Vector((0, 0.02, 1.08)), Vector((0, 0, 1.6)), Vector((0, -0.02, 2.25)), Vector((0, 0, 2.6)),
-                     Vector((0, 0.02, 2.95)), Vector((0, -0.03, 3.08))], [0.4, 0.33, 0.24, 0.2, 0.23, 0.08], lados=7, torto=0.03)
-    m.esfera('pedra', (0, -0.08, 3.26), 0.14, torto=0.012)
-    m.esfera('pedra', (0, 0.0, 3.3), 0.15, torto=0.02)  # o cabelo preso atrás
+    m.cortar = False
+    _pedra(m, 'pedra-musgo', (0, 0, 0.12), (1.3, 1.3, 0.24), torto=0.01)  # o pedestal
+    _pedra(m, 'blocos', (0, 0, 0.6), (1.0, 1.0, 0.72), torto=0.006)
+    _pedra(m, 'pedra', (0, 0, 1.02), (1.14, 1.14, 0.12), torto=0.005, chao=False)
+    # a túnica: uma peça de torno de 6 lados que estreita até a cintura e fecha nos ombros
+    m.torno('estatua', [(0.36, 1.08), (0.27, 1.9), (0.2, 2.45), (0.23, 2.88), (0.1, 3.0), (0, 3.04)], lados=6, fase=math.pi / 6, torto=0.02)
+    m.caixa('estatua', (0, -0.07, 3.17), (0.2, 0.22, 0.25), giro=(-25, 0, 0), chanfro=0, torto=0.01)  # a cabeça, baixa
+    m.caixa('estatua', (0, -0.21, 3.15), (0.22, 0.07, 0.16), giro=(-20, 0, 0), chanfro=0, torto=0.008)  # as mãos no rosto
     for s in (-1, 1):
-        # o braço: o ombro, o cotovelo para a frente, a mão cobrindo o rosto
-        m.tubo('pedra', [Vector((s * 0.22, 0, 2.92)), Vector((s * 0.2, -0.22, 2.68)), Vector((s * 0.06, -0.22, 3.2))],
-               [0.07, 0.06, 0.05], lados=5, torto=0.008)
-        m.caixa('pedra', (s * 0.05, -0.23, 3.23), (0.09, 0.05, 0.14), giro=(0, s * 10, 0), chanfro=0, torto=0.005)
-        # a asa: um perfil de penas em dente, atrás (+y) e aberta para trás
-        asa = [(0.12, 2.7), (0.28, 3.25), (0.42, 3.62), (0.52, 3.81), (0.62, 3.5), (0.66, 3.0), (0.6, 2.5), (0.56, 2.05),
-               (0.48, 1.7), (0.42, 1.95), (0.36, 1.62), (0.3, 1.95), (0.24, 1.75), (0.2, 2.2)]
-        pts = asa if s > 0 else [(-x, z) for x, z in reversed(asa)]
-        m.perfil('pedra', pts, 0.12, 0.2, giro=(0, 0, -s * 18), torto=0.008)
+        # o braço: o ombro, o cotovelo para a frente, a mão no rosto
+        m.tubo('estatua', [Vector((s * 0.21, 0, 2.86)), Vector((s * 0.2, -0.2, 2.62)), Vector((s * 0.07, -0.2, 3.1))],
+               [0.07, 0.06, 0.05], lados=4, fase=PONTA, tampa=False)
+        # a asa: o perfil atrás (+y), aberto para trás; as penas na estampa
+        pts = ASA if s > 0 else [(-x, z) for x, z in reversed(ASA)]
+        asa = m.perfil('estatua', pts, 0.12, 0.18, giro=(0, 0, -s * 18), torto=0.006)
+        m.estampar(asa, 'anjo-asa', (s, 0, 0), (0, 1, 0), (0, -1, 0))
     return m
 
 
@@ -1436,41 +1464,58 @@ def chafariz():
 
 def estatua_encapuzada():
     """A figura encapuzada sentada no pedestal (a que chora com a mão no rosto, as referências do jardim)."""
+    """14/dez: 418 -> uns 170 triângulos; a figura na pedra da estátua, o capuz em ponta."""
     m = Modelo('estatua-encapuzada', semente=113)
-    m.caixa('pedra-musgo', (0, 0, 0.12), (1.2, 1.0, 0.24), facetas=1, torto=0.01)
-    m.caixa('blocos', (0, 0, 0.6), (1.0, 0.8, 0.72), facetas=1, torto=0.008)
-    m.caixa('pedra', (0, 0, 1.0), (1.1, 0.9, 0.1), facetas=1, torto=0.006)
-    m.caixa('pedra', (0, -0.41, 0.6), (0.06, 0.02, 0.36), chanfro=0)  # a cruz na frente
-    m.caixa('pedra', (0, -0.41, 0.66), (0.24, 0.02, 0.06), chanfro=0)
-    # o corpo: o manto sentado (largo embaixo), os joelhos para a frente, as costas curvadas
-    m.tubo('pedra', [Vector((0, 0.08, 1.05)), Vector((0, 0.06, 1.4)), Vector((0, -0.02, 1.75)), Vector((0, -0.1, 1.9))],
-           [0.42, 0.33, 0.24, 0.14], lados=7, torto=0.025)
-    m.caixa('pedra', (0, -0.22, 1.2), (0.62, 0.45, 0.28), facetas=1, torto=0.02)
-    m.tubo('pedra', [Vector((0, -0.42, 1.05)), Vector((0, -0.46, 1.3))], [0.33, 0.3], lados=6, torto=0.02)  # o manto caindo na frente
-    m.esfera('pedra', (0, -0.16, 1.98), 0.17, torto=0.015)  # o capuz
-    m.tubo('pedra', [Vector((0, -0.05, 1.98)), Vector((0, 0.08, 2.1))], [0.16, 0.05], lados=5)
-    m.tubo('pedra', [Vector((0.16, -0.1, 1.68)), Vector((0.14, -0.34, 1.5)), Vector((0.05, -0.3, 1.92))], [0.07, 0.06, 0.05], lados=5)
-    m.tubo('pedra', [Vector((-0.16, -0.1, 1.68)), Vector((-0.12, -0.36, 1.36))], [0.07, 0.05], lados=5)
+    m.cortar = False
+    _pedra(m, 'pedra-musgo', (0, 0, 0.12), (1.2, 1.0, 0.24), torto=0.01)
+    _pedra(m, 'blocos', (0, 0, 0.6), (1.0, 0.8, 0.72), torto=0.006)
+    _pedra(m, 'pedra', (0, 0, 1.0), (1.1, 0.9, 0.1), torto=0.005, chao=False)
+    m.tirar(m.caixa('pedra', (0, -0.41, 0.6), (0.06, 0.02, 0.36), chanfro=0), (0, 1, 0))  # a cruz na frente
+    m.tirar(m.caixa('pedra', (0, -0.41, 0.66), (0.24, 0.02, 0.06), chanfro=0), (0, 1, 0))
+    # o corpo: o manto sentado (largo embaixo, as costas curvadas), os joelhos e o manto caindo na frente
+    m.torno('estatua', [(0.4, 1.05), (0.32, 1.4), (0.24, 1.72), (0.15, 1.9)], lados=6, fase=math.pi / 6, torto=0.02,
+            centro=(0, 0.06, 0))
+    _pedra(m, 'estatua', (0, -0.22, 1.2), (0.62, 0.45, 0.28), torto=0.015)
+    m.tirar(m.caixa('estatua', (0, -0.47, 1.12), (0.56, 0.06, 0.38), chanfro=0, torto=0.01), (0, 1, 0))
+    # o capuz: uma ponta de 4 lados caída para a frente (o rosto fica escondido)
+    m.tubo('estatua', [Vector((0, -0.04, 1.82)), Vector((0, -0.12, 2.02)), Vector((0, -0.02, 2.2))], [0.18, 0.17, 0.02],
+           lados=4, fase=PONTA, tampa=False, torto=0.008)
+    m.tubo('estatua', [Vector((0.16, -0.1, 1.68)), Vector((0.14, -0.34, 1.5)), Vector((0.05, -0.3, 1.92))], [0.07, 0.06, 0.05],
+           lados=4, fase=PONTA, tampa=False)  # o braço na cabeça
+    m.tubo('estatua', [Vector((-0.16, -0.1, 1.68)), Vector((-0.12, -0.36, 1.36))], [0.07, 0.05], lados=4, fase=PONTA, tampa=False)
     return m
+
+
+def _pinta_santa_pedestal():
+    """A frente do pedestal da santa: os blocos e o quadrifólio entalhado no meio."""
+    img = texturas.blocos(random.Random(201))
+    T = texturas._tons((0.35, 0.33, 0.40), 6, 0.62, 1.28)
+    q = _flor(0.14, 0.05, 4, 16)
+    _entalhe(img, 'santa-pedestal', [[(x, 0.66 + z) for x, z in q + q[:1]]], T)
+    return img
+
+
+estampa('santa-pedestal', cel=(6, 3), tam=(1, 1), u=(-0.36, 0.36), v=(0.24, 1.08), pintar=_pinta_santa_pedestal)
 
 
 def estatua_santa():
     """A santa no pedestal: o manto em pé com as pregas, as mãos postas, a cabeça coberta e a auréola."""
+    """14/dez: 538 -> uns 150 triângulos; a figura na pedra da estátua, o quadrifólio do pedestal pintado (era um tubo)."""
     m = Modelo('estatua-santa', semente=115)
-    m.caixa('pedra-musgo', (0, 0, 0.12), (0.95, 0.95, 0.24), facetas=1, torto=0.01)
-    m.caixa('blocos', (0, 0, 0.66), (0.72, 0.72, 0.84), facetas=1, torto=0.008)
-    m.caixa('pedra', (0, 0, 1.12), (0.84, 0.84, 0.1), facetas=1, torto=0.006)
-    q = _flor(0.14, 0.05, 4, 16)
-    m.tubo('pedra', [Vector((x, -0.37, 0.66 + z)) for x, z in q], [0.022] * len(q), lados=3, tampa=False)
-    m.tubo('pedra', [Vector((0, 0, 1.15)), Vector((0, 0, 1.5)), Vector((0, 0, 2.1)), Vector((0, 0, 2.42))],
-           [0.32, 0.25, 0.2, 0.15], lados=7, torto=0.02)
-    m.esfera('pedra', (0, -0.02, 2.56), 0.13, torto=0.01)
-    m.tubo('pedra', [Vector((0, 0.03, 2.5)), Vector((0, 0.04, 2.7))], [0.16, 0.05], lados=6)  # o véu
+    m.cortar = False
+    _pedra(m, 'pedra-musgo', (0, 0, 0.12), (0.95, 0.95, 0.24), torto=0.01)
+    corpo = _pedra(m, 'blocos', (0, 0, 0.66), (0.72, 0.72, 0.84), torto=0.006)
+    m.estampar(corpo, 'santa-pedestal', (1, 0, 0), (0, -1, 0))
+    _pedra(m, 'pedra', (0, 0, 1.12), (0.84, 0.84, 0.1), torto=0.005, chao=False)
+    m.torno('estatua', [(0.3, 1.17), (0.24, 1.6), (0.19, 2.1), (0.15, 2.42), (0.06, 2.47)], lados=6, fase=math.pi / 6, torto=0.015)
+    m.caixa('estatua', (0, -0.02, 2.56), (0.17, 0.19, 0.22), chanfro=0, torto=0.006)  # a cabeça
+    m.caixa('estatua', (0, 0.05, 2.53), (0.25, 0.17, 0.36), giro=(8, 0, 0), chanfro=0, torto=0.008)  # o véu, atrás da cabeça
     for s in (-1, 1):
-        m.tubo('pedra', [Vector((s * 0.15, 0, 2.3)), Vector((s * 0.12, -0.12, 2.05)), Vector((s * 0.03, -0.2, 2.18))], [0.06, 0.05, 0.04], lados=5)
-    m.caixa('pedra', (0, -0.21, 2.24), (0.06, 0.05, 0.14), chanfro=0)  # as mãos postas
-    halo = m.arco(13, 0, 2.6, 0.22, 0.22, 0, math.tau)
-    m.tubo('pedra', [Vector((x, 0.1, z)) for x, z in halo], [0.02] * len(halo), lados=3, tampa=False)
+        m.tubo('estatua', [Vector((s * 0.15, 0, 2.3)), Vector((s * 0.12, -0.12, 2.05)), Vector((s * 0.03, -0.2, 2.18))],
+               [0.06, 0.05, 0.04], lados=4, fase=PONTA, tampa=False)
+    m.caixa('estatua', (0, -0.21, 2.24), (0.07, 0.05, 0.15), chanfro=0)  # as mãos postas
+    halo = m.arco(9, 0, 2.6, 0.22, 0.22, 0, math.tau)
+    m.tubo('estatua', [Vector((x, 0.1, z)) for x, z in halo], [0.02] * len(halo), lados=3, fase=math.pi / 2, tampa=False)
     return m
 
 
