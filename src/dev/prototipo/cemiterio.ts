@@ -415,10 +415,15 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   const conteudo = new Map<string, Record<string, number>>() // o que cada bloco juntou: triângulos por modelo (o gravador de desempenho mostra)
   for (const [nome, lista] of copias) {
     if (estilo !== 'lowpoly' && SO_LOWPOLY.has(nome)) continue // não têm modelo do Blockbench
-    const corpo: THREE.BufferGeometry[] = [], luz: THREE.BufferGeometry[] = [], vidro: THREE.BufferGeometry[] = []
+    const corpo: THREE.BufferGeometry[] = [], luz: THREE.BufferGeometry[] = [], vidro: THREE.BufferGeometry[] = [], recorte: THREE.BufferGeometry[] = []
     const lp = estilo === 'lowpoly' ? lowpoly(nome) : undefined
     let mapa: THREE.Texture | null
-    if (lp) { corpo.push(lp.geo.clone()); if (lp.luz) luz.push(lp.luz.clone()); if (lp.vidro) vidro.push(lp.vidro.clone()); mapa = lp.mapa }
+    if (lp) {
+      corpo.push(lp.geo.clone()); mapa = lp.mapa
+      if (lp.luz) luz.push(lp.luz.clone())
+      if (lp.vidro) vidro.push(lp.vidro.clone())
+      if (lp.recorte) recorte.push(lp.recorte.clone())
+    }
     else {
       const bb = montarBB(arquivoModelo(`cemiterio/${nome}`))
       bb.raiz.updateMatrixWorld(true)
@@ -443,7 +448,7 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
       }
     }
     const fixo = lp0 && !EM_COPIAS.has(nome) && !AGUA.has(nome) && !BALANCA[nome]
-    for (const [geos, tipo] of [[corpo, 0], [luz, 1], [vidro, 2]] as const) {
+    for (const [geos, tipo] of [[corpo, 0], [luz, 1], [vidro, 2], [recorte, 3]] as const) {
       if (!geos.length) continue
       const geo = geos.length > 1 ? juntar(geos) : geos[0]
       if (fixo) { // cada cópia, já no lugar, no balde do bloco dela
@@ -458,9 +463,9 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
         geo.dispose(); continue
       }
       const mat = !lp0 ? (tipo === 1 ? brilho(ar, mapa ?? null, 2.2) : materialDoModelo(ar, nome, mapa))
-        : material(tipo === 1 ? 'brilho' : tipo === 2 ? 'vidro' : AGUA.has(nome) ? 'agua' : BALANCA[nome] ? nome : 'comum',
-          () => (tipo === 1 ? brilho(ar, mapa ?? null, 2.2, true) : tipo === 2 ? materialVidro(ar, mapa) : materialDoModelo(ar, nome, mapa)))
-      const malha = new THREE.InstancedMesh(geo, mat, lista.length); malha.name = nome + ['', '#luz', '#vidro'][tipo]
+        : material(tipo === 1 ? 'brilho' : tipo === 2 ? 'vidro' : tipo === 3 ? 'recorte' : AGUA.has(nome) ? 'agua' : BALANCA[nome] ? nome : 'comum',
+          () => (tipo === 0 ? materialDoModelo(ar, nome, mapa) : materialDoTipo(ar, tipo, mapa)))
+      const malha = new THREE.InstancedMesh(geo, mat, lista.length); malha.name = nome + ['', '#luz', '#vidro', '#recorte'][tipo]
       lista.forEach((mm, i) => malha.setMatrixAt(i, mm))
       grupo.add(malha); descartes.push(geo)
       if (!lp0) descartes.push(mat)
@@ -469,8 +474,8 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
   for (const [chave, geos] of blocos) {
     const tipo = Number(chave.slice(chave.lastIndexOf(',') + 1)), mapa = lowpoly('igreja')?.mapa ?? null
     const geo = juntar(geos)
-    const malha = new THREE.Mesh(geo, material(['comum', 'brilho', 'vidro'][tipo],
-      () => (tipo === 1 ? brilho(ar, mapa, 2.2, true) : tipo === 2 ? materialVidro(ar, mapa) : materialDoModelo(ar, '', mapa))))
+    const malha = new THREE.Mesh(geo, material(['comum', 'brilho', 'vidro', 'recorte'][tipo],
+      () => (tipo === 0 ? materialDoModelo(ar, '', mapa) : materialDoTipo(ar, tipo, mapa))))
     malha.name = 'bloco ' + chave; malha.userData.conteudo = conteudo.get(chave); grupo.add(malha); descartes.push(geo)
   }
 
@@ -569,11 +574,23 @@ function materialDoModelo(ar: Ar, nome: string, mapa: THREE.Texture | null) {
   return pintado(ar, { chave: 'proto-modelo', arNoVertice: true, extra, pars: 'uniform sampler2D tMapa;\n' + GLSL_ATLAS, cor: 'vec3 base = amostra(tMapa, vUvM).rgb;' })
 }
 
-/** O vitral (14/dez, a pedido: era aceso, amarelado): o vidro pintado com a luz da cena, como o resto, e meio
- *  transparente (vê-se o que está do outro lado); sem gravar a profundidade, para não esconder o que vem atrás. */
-function materialVidro(ar: Ar, mapa: THREE.Texture | null) {
-  const m = pintado(ar, { chave: 'proto-vidro', arNoVertice: true, extra: { tMapa: { value: mapa } }, pars: 'uniform sampler2D tMapa;\n' + GLSL_ATLAS, cor: 'vec3 base = amostra(tMapa, vUvM).rgb;' })
-  m.transparent = true; m.opacity = 0.55; m.depthWrite = false
+/** Os materiais dos objetos do Blender além do de tudo (tipo 0): 1 o que acende (a chama das velas em dois quadros), 2 o
+ *  vitral e 3 o recorte. O vitral (14/dez, a pedido: era aceso, amarelado): pintado com a luz da cena, como o resto, e
+ *  meio transparente (vê-se o que está do outro lado); a transparência das estampas vem da pintura (a pedra pintada
+ *  nele, os arquinhos e a rosácea, opaca), a do vidro que repete é 0,55; sem gravar a profundidade, para não esconder o
+ *  que vem atrás. O recorte (a crista da igreja): o vazio da pintura sai, os dois lados, a luz de cima (como a grama). */
+function materialDoTipo(ar: Ar, tipo: number, mapa: THREE.Texture | null) {
+  if (tipo === 1) return brilho(ar, mapa, 2.2, true)
+  const extra = { tMapa: { value: mapa } }, pars = 'uniform sampler2D tMapa;\n' + GLSL_ATLAS
+  if (tipo === 3) {
+    const m = pintado(ar, { chave: 'proto-recorte', arNoVertice: true, extra, pars,
+      cor: 'vec4 tx = amostra(tMapa, vUvM);\n  if (tx.a < 0.5) discard;\n  n = vec3(0.0, 1.0, 0.0);\n  vec3 base = tx.rgb;' })
+    m.side = THREE.DoubleSide
+    return m
+  }
+  const m = pintado(ar, { chave: 'proto-vidro', arNoVertice: true, extra, pars,
+    cor: 'vec4 tx = amostra(tMapa, vUvM);\n  diffuseColor.a = vUvM.x >= 50.0 ? 0.55 : tx.a;\n  vec3 base = tx.rgb;' })
+  m.transparent = true; m.depthWrite = false
   return m
 }
 

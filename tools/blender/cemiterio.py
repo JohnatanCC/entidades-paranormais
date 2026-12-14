@@ -805,8 +805,18 @@ def _parede(m, ao_longo_y, f0, f1, u0, u1, z0, z1, vaos, fam='blocos', fora=None
             else:
                 m.perfil(fam, pts, f0, f1)
         if fora is not None:
-            borda = _lanceta(cu, pe, meia + 0.06, alto, ponta + 0.06)
-            m.tubo('pedra', [em(x, z, fora) for x, z in borda], [0.09] * len(borda), lados=4, tampa=False)
+            # a moldura (14/dez: era um tubo de 4 lados, 64 triângulos por janela): uma faixa chapada de 15 cm em volta
+            # do vão, saindo 6 cm da parede; só a frente e a beirada de fora (a de dentro emenda com o vão)
+            sai = math.copysign(1.0, fora - (f0 + f1) / 2)
+            frente, fundo = fora + sai * 0.03, fora - sai * 0.03
+            dentro, borda = _lanceta(cu, pe, meia, alto, ponta), _lanceta(cu, pe, meia + 0.15, alto, ponta + 0.15)
+            vi = [m.bm.verts.new(em(x, z, frente)) for x, z in dentro]
+            vo = [m.bm.verts.new(em(x, z, frente)) for x, z in borda]
+            vf = [m.bm.verts.new(em(x, z, fundo)) for x, z in borda]
+            for i in range(len(borda) - 1):
+                m.bm.faces.new((vi[i], vi[i + 1], vo[i + 1], vo[i]))
+                m.bm.faces.new((vo[i], vo[i + 1], vf[i + 1], vf[i]))
+            m._acabar(vi + vo + vf, 'pedra', 0, 0)
             if pe > z0 + 0.01:
                 if ao_longo_y:
                     m.caixa('pedra', (fora, cu, pe - 0.06), (0.24, 2 * meia + 0.3, 0.14), chanfro=0)
@@ -822,11 +832,14 @@ def _flor(r, a, lobos, n):
 
 
 def _pinaculo(m, x, y, z, lado, alto):
-    """O pináculo: o bloco, a faixa e a agulha de 4 lados. 14/dez: o bloco reto, sem o fundo, e sem a bolinha na ponta
-    (eram uns 120 triângulos; agora 30)."""
-    m.tirar(m.caixa('pedra', (x, y, z + lado * 0.5), (lado, lado, lado), chanfro=0, torto=0.004), (0, 0, -1))
-    m.caixa('pedra', (x, y, z + lado + 0.05), (lado + 0.12, lado + 0.12, 0.1), chanfro=0)
-    m.tubo('pedra', [Vector((x, y, z + lado + 0.1)), Vector((x, y, z + lado + 0.1 + alto))], [lado * 0.62, 0.01], lados=4, fase=PONTA,
+    """O pináculo: o bloco e a agulha de 4 lados. 14/dez: o bloco reto, sem o fundo, e sem a bolinha na ponta (eram uns
+    120 triângulos); a faixa de cima pintada no bloco (_pinta_pinaculo; era uma caixa): 20."""
+    v = m.caixa('pedra', (x, y, z + lado * 0.5), (lado, lado, lado), chanfro=0, torto=0.004)
+    m.tirar(v, (0, 0, -1))
+    alto_bloco = (x, y, z + lado)
+    m.estampar(v, 'pinaculo', (1, 0, 0), (0, 1, 0), (0, -1, 0), centro=alto_bloco)
+    m.estampar(v, 'pinaculo', (0, 1, 0), (1, 0, 0), (-1, 0, 0), centro=alto_bloco)
+    m.tubo('pedra', [Vector((x, y, z + lado)), Vector((x, y, z + lado + alto))], [lado * 0.62, 0.01], lados=4, fase=PONTA,
            torto=0.004, tampa=False)
 
 
@@ -851,13 +864,17 @@ def _pinta_rosacea():
     os 8 raios, os 8 lobos entre eles, o anel do meio e o miolo pintados por cima, numa pedra cinza mais clara que o chumbo dos vidros
     (no escuro dele o desenho sumia na grade de losangos; o vidro todo brilha, a pedra pintada também, mas pouco)."""
     a = [texturas.vitral(random.Random(s)) for s in (211, 213, 217, 219)]
-    img = [a[0][r] + a[1][r] for r in range(32)] + [a[2][r] + a[3][r] for r in range(32)]
+    img = [[(*p, VIDRO_A) for p in a[0][r] + a[1][r]] for r in range(32)] + [[(*p, VIDRO_A) for p in a[2][r] + a[3][r]] for r in range(32)]
     cx, cz, R = ROSACEA
-    pedra = [(0.2, 0.19, 0.22), (0.25, 0.24, 0.27)]
+    pedra = [(0.2, 0.19, 0.22, 1.0), (0.25, 0.24, 0.27, 1.0)]
+    P = _textura('pedra-lapide')
     for r in range(64):
         for c in range(64):
             x, z = _do_pixel('rosacea', c + 0.5, r + 0.5)
             d, t = math.hypot(x - cx, z - cz), math.atan2(z - cz, x - cx)
+            if d > R - 0.13:  # o anel de pedra em volta (14/dez: era um tubo de 240 triângulos), mais escuro na beirada
+                img[r][c] = (*_tom(P[r % 32][c % 32], 0.7 if d < R - 0.1 else 1.0), 1.0)
+                continue
             raio = d < R - 0.08 and min(abs(math.sin(t - k * math.pi / 4)) for k in range(4)) * d < 0.035
             petala = abs(d - (0.5 + 0.36 * abs(math.sin(4 * t)))) < 0.045  # os 8 lobos entre os raios
             anel = abs(d - 0.24) < 0.04
@@ -868,6 +885,130 @@ def _pinta_rosacea():
 
 estampa('rosacea', cel=(2, 4), tam=(2, 2), u=(-ROSACEA[2], ROSACEA[2]), v=(ROSACEA[1] - ROSACEA[2], ROSACEA[1] + ROSACEA[2]),
         pintar=_pinta_rosacea)
+
+
+# ---- os detalhes da igreja pintados (14/dez, a pedido: o que era relevo vira textura). Nas estampas do vidro, o 4º
+# número é a transparência: o vidro em VIDRO_A, a pedra pintada nele opaca (o jogo: cemiterio.ts, materialVidro)
+VIDRO_A = 0.55
+_TEXTURAS = {}
+
+
+def _textura(nome):
+    """A textura de uma família pintada aqui (texturas.py), a mesma do atlas: a mesma sorte que pintar_todas usa."""
+    if nome not in _TEXTURAS:
+        _TEXTURAS[nome] = texturas.NOVAS[nome](random.Random(100 + list(texturas.NOVAS).index(nome)))
+    return _TEXTURAS[nome]
+
+
+def _tom(c, k):
+    return tuple(min(1.0, x * k) for x in c[:3])
+
+
+def _ate_linha(x, z, pts):
+    """A distância do ponto (x z) até a linha que passa pelos pontos."""
+    d = 9.0
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        dx, dz = x1 - x0, z1 - z0
+        t = max(0.0, min(1.0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz or 1)))
+        d = min(d, math.hypot(x - x0 - t * dx, z - z0 - t * dz))
+    return d
+
+
+# o vitral: os arquinhos e o quadrifólio de pedra pintados no vidro de cima (eram tubos: 192 triângulos por janela);
+# embaixo, a travessa de 3D esconde a emenda com o vidro que repete. A pintura tem 32 px por metro, como o vidro de baixo:
+# os losangos seguem do mesmo jeito
+VIT_MEIA, VIT_ALTO, VIT_PONTA = JANELA[0], JANELA[2] - JANELA[1], JANELA[3] - JANELA[1]
+VIT_Z0 = VIT_ALTO - 0.35  # onde os arquinhos começam: a travessa de cima
+
+
+def _pinta_vitral_alto():
+    V, P = _textura('vitral'), _textura('pedra-lapide')
+    linhas = [[(x, z) for x, z in _lanceta(s * VIT_MEIA / 2, VIT_Z0, VIT_MEIA / 2 - 0.02, VIT_Z0, VIT_ALTO + 0.05)[1:-1]] for s in (-1, 1)]
+    linhas.append([(x, (VIT_ALTO + VIT_PONTA) / 2 + 0.06 + z) for x, z in _flor(0.16, 0.06, 4, 48)])
+    img = []
+    for r in range(64):
+        linha = []
+        for c in range(64):
+            x, z = _do_pixel('vitral-alto', c + 0.5, r + 0.5)
+            d = min(_ate_linha(x, z, l) for l in linhas)
+            if d < 0.045:  # a pedra: clara no meio e a beirada mais escura, para ler como relevo
+                linha.append((*_tom(P[r % 32][c % 32], 0.8 if d > 0.033 else 1.25), 1.0))
+            else:
+                linha.append((*V[int((1 - z % 1) * 32) % 32][int(x % 1 * 32) % 32], VIDRO_A))
+        img.append(linha)
+    return img
+
+
+def _pinta_porta():
+    """A folha da porta (de frente, o pé em z = 0,4): as tábuas, as duas ferragens com os cravos e a argola."""
+    M, F = _textura('madeira'), _textura('ferro')
+    img = []
+    for r in range(64):
+        linha = []
+        for c in range(32):
+            x, z = _do_pixel('porta', c + 0.5, r + 0.5)
+            cor = _tom(M[r % 32][c % 32], 0.8 if c % 8 == 0 else 1.0)  # as frestas entre as tábuas
+            for zf in (0.9, 2.6):
+                if abs(z - zf) < 0.05:
+                    cor = _tom(F[r % 32][c % 32], 1.5 if z > zf + 0.02 else 1.0)
+                    if c % 6 == 3:
+                        cor = (0.42, 0.4, 0.38)  # o cravo
+            a = math.hypot(x - 0.34, z - 1.66)
+            if abs(a - 0.09) < 0.025 or (abs(x - 0.34) < 0.04 and abs(z - 1.77) < 0.04):  # a argola e a chapa dela
+                cor = (0.16, 0.15, 0.15) if z < 1.66 else (0.34, 0.32, 0.3)
+            linha.append(cor)
+        img.append(linha)
+    return img
+
+
+def _pinta_timpano():
+    """O tímpano em cima da porta: a pedra e o quadrifólio de ferro (era um tubo de 96 triângulos)."""
+    P = _textura('pedra-lapide')
+    flor = [(x, 3.72 + z) for x, z in _flor(0.22, 0.08, 4, 64)]
+    img = []
+    for r in range(32):
+        linha = []
+        for c in range(64):
+            x, z = _do_pixel('timpano', c + 0.5, r + 0.5)
+            d = _ate_linha(x, z, flor)
+            linha.append((0.1, 0.1, 0.11) if d < 0.035 else _tom(P[r % 32][c % 32], 0.75 if d < 0.07 else 1.0))
+        img.append(linha)
+    return img
+
+
+def _pinta_crista():
+    """Uma lança da crista do telhado (num plano recortado; eram 7 lanças em 3D com as travessas, 126 triângulos)."""
+    img = [[(0.1, 0.1, 0.11, 0.0)] * 32 for _ in range(32)]
+    for r in range(32):
+        for c in range(32):
+            x, z = _do_pixel('crista', c + 0.5, r + 0.5)
+            ferro = (abs(x) < 0.022 and z < 11.12) or (abs(z - 11.0) < 0.018 and abs(x) < 0.09)
+            ferro |= 11.08 < z < 11.28 and abs(x) < 0.05 * (1 - abs(z - 11.15) / 0.13)  # a ponta em losango
+            ferro |= math.hypot(abs(x) - 0.09, z - 11.0) < 0.025  # as bolinhas da travessa
+            if ferro:
+                img[r][c] = ((0.3, 0.3, 0.32) if x < -0.005 else (0.12, 0.12, 0.13)) + (1.0,)
+    return img
+
+
+def _pinta_pinaculo():
+    """O bloco do pináculo (contado do alto dele): a pedra e a faixa clara em cima, com a sombra embaixo (era uma
+    caixa a mais em cada pináculo)."""
+    P = _textura('pedra-lapide')
+    img = []
+    for r in range(32):
+        linha = []
+        for c in range(32):
+            _, z = _do_pixel('pinaculo', c + 0.5, r + 0.5)
+            linha.append(_tom(P[r][c], 1.3 if z > -0.1 else 0.55 if z > -0.14 else 1.0))
+        img.append(linha)
+    return img
+
+
+estampa('vitral-alto', cel=(4, 6), tam=(2, 2), u=(-1.0, 1.0), v=(VIT_Z0, VIT_Z0 + 2.0), pintar=_pinta_vitral_alto)
+estampa('porta', cel=(0, 4), tam=(1, 2), u=(-0.65, 0.65), v=(0.4, 3.0), pintar=_pinta_porta)
+estampa('timpano', cel=(6, 6), tam=(2, 1), u=(-1.3, 1.3), v=(3.0, 4.3), pintar=_pinta_timpano)
+estampa('crista', cel=(1, 5), tam=(1, 1), u=(-0.34, 0.34), v=(10.62, 11.3), pintar=_pinta_crista)
+estampa('pinaculo', cel=(7, 3), tam=(1, 1), u=(-0.6, 0.6), v=(-1.2, 0.0), pintar=_pinta_pinaculo)
 
 
 def igreja():
@@ -923,28 +1064,23 @@ def igreja():
         for x in (1.3, 1.54):
             m.tubo('pedra', [Vector((s * x, -9.06, 0.4)), Vector((s * x, -9.06, 3.0))], [0.08, 0.08], lados=4, fase=PONTA, tampa=False)
             m.caixa('pedra', (s * x, -9.06, 3.05), (0.2, 0.2, 0.12), chanfro=0)
-    m.perfil('pedra', _lanceta(0, 3.0, 1.15, 3.0, 4.3)[1:], -8.5, -8.3)
-    folha = _flor(0.22, 0.08, 4, 16)
-    m.tubo('ferro', [Vector((x, -8.55, 3.72 + z)) for x, z in folha], [0.025] * len(folha), lados=3, tampa=False)
-    # as folhas da porta, de madeira com as ferragens, abertas para dentro
+    # o tímpano, com o quadrifólio de ferro pintado na frente (_pinta_timpano)
+    v = m.perfil('pedra', _lanceta(0, 3.0, 1.15, 3.0, 4.3)[1:], -8.5, -8.3)
+    m.estampar(v, 'timpano', (1, 0, 0), (0, -1, 0))
+    # as folhas da porta, abertas para dentro: a madeira com as ferragens e a argola pintadas (_pinta_porta)
     for s in (-1, 1):
         a = math.radians(74)
         d = Vector((-s * math.cos(a), math.sin(a), 0))
         dob = Vector((s * 1.15, -7.85, 0))
         c = dob + d * 0.56
         g = math.degrees(math.atan2(d.y, d.x))
-        m.caixa('madeira', (c.x, c.y, 1.7), (1.12, 0.09, 2.6), giro=(0, 0, g), chanfro=0)
-        for z in (0.9, 2.6):
-            m.caixa('ferro', (c.x, c.y, z), (1.0, 0.13, 0.08), giro=(0, 0, g), chanfro=0)
-        argola = dob + d * 0.9
-        m.tubo('ferro', [Vector((argola.x + math.cos(t) * 0.09 * d.x, argola.y + math.cos(t) * 0.09 * d.y - 0.07, 1.7 + math.sin(t) * 0.09))
-                         for t in (k / 6 * math.tau for k in range(7))], [0.015] * 7, lados=3, tampa=False)
-    # a rosácea (o vidro dos dois lados da parede: de fora e de dentro) e a moldura; os raios e o anel de pétalas são
-    # pintados no vidro (_pinta_rosacea)
+        v = m.caixa('madeira', (c.x, c.y, 1.7), (1.12, 0.09, 2.6), giro=(0, 0, g), chanfro=0)
+        m.estampar(v, 'porta', d, (-d.y, d.x, 0), (d.y, -d.x, 0), centro=(c.x, c.y, 0))
+    # a rosácea (o vidro dos dois lados da parede: de fora e de dentro); os raios, o anel de pétalas e a moldura de
+    # pedra em volta são pintados no vidro (_pinta_rosacea)
     roda = m.arco(16, ROSACEA[0], ROSACEA[1], ROSACEA[2], ROSACEA[2], 0, math.tau)[:-1]
     for y, sinal in ((-9.02, -1), (-7.78, 1)):
         m.estampar(m.perfil('vitral', roda, y, y + sinal * 0.02), 'rosacea', (1, 0, 0), (0, -1, 0), (0, 1, 0))
-        m.tubo('pedra', [Vector((x, y + sinal * 0.04, z)) for x, z in roda + roda[:1]], [0.12] * 17, lados=4, tampa=False)
     # as torres das quinas da frente, com as agulhas e as gárgulas
     for s in (-1, 1):
         m.caixa('pedra-musgo', (s * 4.95, -8.2, 0.4), (1.6, 1.6, 0.8), chanfro=0, torto=0.01)
@@ -982,10 +1118,10 @@ def igreja():
     # o telhado de ardósia com a crista de ferro; o forro de madeira e as vigas por dentro
     _telhado(m, 4.8, 7.0, 10.6, -8.4, 10.4)
     m.caixa('pedra', (0, 1.0, 10.62), (0.22, 18.8, 0.14), chanfro=0)
-    for i in range(7):  # 14/dez: 7 lanças de 3 lados (eram 14)
+    for i in range(7):  # 14/dez: as 7 lanças em dois planos cruzados, pintadas e recortadas (_pinta_crista)
         y = -5.4 + i * 2.3
-        m.tubo('ferro', [Vector((0, y, 10.65)), Vector((0, y, 11.25))], [0.03, 0.005], lados=3, tampa=False)
-        m.caixa('ferro', (0, y, 11.0), (0.16, 0.025, 0.025), chanfro=0)
+        for eixo in ((1, 0), (0, 1)):
+            _cartao(m, 'crista', (0, y, 0), eixo, 0.3, 10.62, 11.3, fam='ferro', local=True, recorte=True)
     m.caixa('madeira', (0, 1.0, 7.05), (8.4, 17.6, 0.1), chanfro=0)
     for y in CONTRAFORTES + (-7.6, 9.6):
         m.caixa('madeira', (0, y, 6.82), (8.4, 0.3, 0.32), chanfro=0)
@@ -1005,13 +1141,17 @@ def igreja():
     return m
 
 
-def _vitral_moldura(m):
+def _vitral_moldura(m, pintado=False):
     """O desenho de pedra do vitral (o mainel, a travessa, os dois arquinhos e o quadrifólio no alto). 14/dez (são 11
     janelas): com menos trechos. De 4 lados e mais grossos que o vidro (0,04 m de cada lado): com 3 lados, uma face
-    caía no plano do vidro e piscava, e o quadrifólio fino sumia dentro dele."""
+    caía no plano do vidro e piscava, e o quadrifólio fino sumia dentro dele. pintado (o vitral inteiro): só o mainel e
+    as travessas; os arquinhos e o quadrifólio estão no vidro (_pinta_vitral_alto)."""
     meia, alto, ponta = JANELA[0], JANELA[2] - JANELA[1], JANELA[3] - JANELA[1]
     m.caixa('pedra', (0, 0, alto / 2), (0.09, 0.16, alto), chanfro=0)
     m.caixa('pedra', (0, 0, 1.3), (2 * meia, 0.12, 0.07), chanfro=0)
+    if pintado:
+        m.caixa('pedra', (0, 0, VIT_Z0), (2 * meia, 0.12, 0.07), chanfro=0)
+        return meia, alto, ponta
     for s in (-1, 1):
         arq = _lanceta(s * meia / 2, alto - 0.35, meia / 2 - 0.02, alto - 0.35, alto + 0.05)[1:-1]
         m.tubo('pedra', [Vector((x, 0, z)) for x, z in arq], [0.05] * len(arq), lados=4, fase=PONTA, tampa=False)
@@ -1024,12 +1164,14 @@ def vitral():
     """O vitral inteiro de uma janela do lado (1,3 x 4,5 m, o pé no peitoril): o vidro aceso e o desenho de pedra.
     14/dez: o vidro é um retângulo um pouco maior que o vão (a sobra fica dentro da parede, que recorta o arco) e a
     textura repete contínua (repete): no arco em leque cada triângulo pegava um pedaço sorteado e os losangos não
-    emendavam."""
+    emendavam. Em cima da travessa de cima, o vidro é a estampa com os arquinhos e o quadrifólio pintados."""
     m = Modelo('vitral', semente=63)
     m.repete = True
-    meia, alto, ponta = _vitral_moldura(m)
+    meia, alto, ponta = _vitral_moldura(m, pintado=True)
     b = meia + 0.08
-    m.perfil('vitral', [(-b, 0), (b, 0), (b, ponta), (-b, ponta)], -0.02, 0.02)
+    m.perfil('vitral', [(-b, 0), (b, 0), (b, VIT_Z0), (-b, VIT_Z0)], -0.02, 0.02)
+    v = m.perfil('vitral', [(-b, VIT_Z0), (b, VIT_Z0), (b, ponta), (-b, ponta)], -0.02, 0.02)
+    m.estampar(v, 'vitral-alto', (1, 0, 0), (0, 1, 0), (0, -1, 0))
     return m
 
 
@@ -1435,11 +1577,12 @@ estampa('roseira', cel=(6, 4), tam=ESTAMPAS_TAM['roseira'], u=(-0.7, 0.7), v=(0.
 estampa('lirios', cel=(0, 6), tam=ESTAMPAS_TAM['lirios'], u=(-0.66, 0.66), v=(0.17, 0.77), pintar=_pinta_lirios)
 
 
-def _cartao(m, nome, centro, eixo, larg, z0, z1, fam='folhas', local=False, salto=0):
+def _cartao(m, nome, centro, eixo, larg, z0, z1, fam='folhas', local=False, salto=0, recorte=False):
     """Um plano em pé com a estampa (sem espessura: o jogo desenha os dois lados), largo ao longo do eixo (x y). O u
     da estampa é a posição ao longo do eixo, contada da origem do modelo: o plano mostra o pedaço do desenho que fica
     no lugar dele; local = contada do centro (a chama: a mesma em todas as velas). salto: o tempo da chama
-    (_uv_da_estampa). Fora da grade do mundo (de_tubo): o corte tiraria a estampa."""
+    (_uv_da_estampa). recorte: no material recorte (num modelo que não é todo recortado, a igreja). Fora da grade do
+    mundo (de_tubo): o corte tiraria a estampa."""
     e = Vector((eixo[0], eixo[1], 0)).normalized()
     c = Vector(centro)
     vs = [m.bm.verts.new(c + e * k * larg / 2 + Vector((0, 0, z))) for k, z in ((-1, z0), (1, z0), (1, z1), (-1, z1))]
@@ -1447,6 +1590,8 @@ def _cartao(m, nome, centro, eixo, larg, z0, z1, fam='folhas', local=False, salt
     m._acabar(vs, fam, 0, 0)
     m.de_tubo.update(vs)
     m.estampas[f] = (nome, e, c if local else None, salto)
+    if recorte:
+        m.recortes.add(f)
 
 
 # ---- as velas em planos (14/dez, a pedido: eram tubos de cera com a chama em cone): o corpo pintado com a cera escorrida

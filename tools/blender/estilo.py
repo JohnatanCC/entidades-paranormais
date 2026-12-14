@@ -74,7 +74,8 @@ def no_pixel(nome, x, z):
     W, H = e['tam'][0] * N, e['tam'][1] * N
     return (x - e['u'][0]) / (e['u'][1] - e['u'][0]) * W, (e['v'][1] - z) / (e['v'][1] - e['v'][0]) * H
 ACESAS = ('luz',)  # as famílias que vão no material luz (o jogo faz brilhar)
-VIDROS = ('vitral',)  # as que vão no material vidro (14/dez, a pedido: o vitral sem o brilho, meio transparente)
+VIDROS = ('vitral',)  # as que vão no material vidro (14/dez, a pedido: o vitral sem o brilho, meio transparente; numa
+# estampa, a transparência é o 4º número da pintura)
 CABE = 0.98  # o maior lado de uma face (m) que cabe numa célula de 1 m
 
 
@@ -125,7 +126,9 @@ def atlas(caminho):
     luz.name = 'luz'
     vidro = mat.copy()
     vidro.name = 'vidro'
-    return mat, luz, vidro
+    recorte = mat.copy()
+    recorte.name = 'recorte'
+    return mat, luz, vidro, recorte
 
 
 class Modelo:
@@ -148,6 +151,7 @@ class Modelo:
         self.repete = False
         self.passo = 4.0
         self.estampas = {}  # face -> (o nome da estampa, o eixo do u)
+        self.recortes = set()  # as faces que vão no material recorte (14/dez: a crista de ferro; o vazio da pintura sai)
 
     # ---- as peças: cada uma devolve os vértices dela, para lascar e entortar só ela
     def caixa(self, fam, centro, tam, giro=(0, 0, 0), chanfro=0.02, torto=0.0, facetas=0):
@@ -404,9 +408,10 @@ class Modelo:
         """Vira um objeto do Blender, com as faces chapadas e os materiais do atlas (o "luz" só se alguma face acende)."""
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         self.texturizar()
-        # o material de cada face: 0 o de tudo, 1 o luz (acende), 2 o vidro (meio transparente); só entram os usados
-        tipo = [1 if f[self.fam] in [CELULA[a] for a in ACESAS] else 2 if f[self.fam] in [CELULA[a] for a in VIDROS] else 0
-                for f in self.bm.faces]
+        # o material de cada face: 0 o de tudo, 1 o luz (acende), 2 o vidro (meio transparente), 3 o recorte; só entram
+        # os usados
+        tipo = [3 if f in self.recortes else 1 if f[self.fam] in [CELULA[a] for a in ACESAS]
+                else 2 if f[self.fam] in [CELULA[a] for a in VIDROS] else 0 for f in self.bm.faces]
         malha = bpy.data.meshes.new(self.nome)
         self.bm.to_mesh(malha)
         self.bm.free()
