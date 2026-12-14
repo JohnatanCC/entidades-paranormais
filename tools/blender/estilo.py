@@ -138,6 +138,11 @@ class Modelo:
         # muito e cabe numa célula (a cerca, 13/dez): a face de 1 m pega a célula inteira, e a que passa um pouco estica a
         # última fileira de pixels, sem triângulo a mais
         self.cortar = True
+        # repete (14/dez, o celular: a igreja era 9 mil triângulos de peças e 20 mil de cortes de 1 m): a textura se repete
+        # dentro da célula no jogo (src/dev/prototipo/ar.ts, GLSL_ATLAS), e a face grande não precisa mais caber numa
+        # célula; o corte fica numa grade de `passo` metros, só para a névoa (contada nos vértices) continuar macia
+        self.repete = False
+        self.passo = 4.0
         self.estampas = {}  # face -> (o nome da estampa, o eixo do u)
 
     # ---- as peças: cada uma devolve os vértices dela, para lascar e entortar só ela
@@ -279,8 +284,9 @@ class Modelo:
     # ---- a textura e gravar
     def _partir_grandes(self):
         """Divide as arestas maiores que uma célula do atlas, até toda face caber em 1 m."""
+        maximo = self.passo if self.repete else 1.0
         for _ in range(6):
-            longas = [e for e in self.bm.edges if e.calc_length() > 1.001]  # o pedaço de 1 m da grade já cabe
+            longas = [e for e in self.bm.edges if e.calc_length() > maximo + 0.001]  # o pedaço da grade já cabe
             if not longas:
                 return
             antes = {f: self.eixo.get(f) for f in self.bm.faces}
@@ -298,14 +304,15 @@ class Modelo:
         pequenas): cada pedaço cabe numa célula de 1 m do mundo, e a textura segue contínua de um pedaço para o vizinho
         (as paredes e os pilares de blocos, como o cenário). As pequenas das outras famílias não ganham triângulos."""
         lim = [(min(v.co[i] for v in self.bm.verts), max(v.co[i] for v in self.bm.verts)) for i in range(3)]
+        p = self.passo if self.repete else 1.0  # repete: a grade larga, só para a névoa
         for eixo in range(3):
             normal = Vector([1.0 if i == eixo else 0.0 for i in range(3)])
-            for k in range(math.floor(lim[eixo][0]) + 1, math.ceil(lim[eixo][1])):
+            for k in range(math.floor(lim[eixo][0] / p) + 1, math.ceil(lim[eixo][1] / p)):
                 faces = [f for f in self.bm.faces if not any(v in self.de_tubo for v in f.verts)
-                         and (f[self.fam] == CELULA['blocos'] or max(e.calc_length() for e in f.edges) > CABE)]
+                         and (not self.repete and f[self.fam] == CELULA['blocos'] or max(e.calc_length() for e in f.edges) > (p - 0.02 if self.repete else CABE))]
                 geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
                 ponto = Vector((0.0, 0.0, 0.0))
-                ponto[eixo] = k
+                ponto[eixo] = k * p
                 bmesh.ops.bisect_plane(self.bm, geom=geom, dist=0.0001, plane_co=ponto, plane_no=normal)
 
     def texturizar(self):
@@ -335,6 +342,9 @@ class Modelo:
             v.normalize()
             u = v.cross(n)
             pts = [(l.vert.co.dot(u), l.vert.co.dot(v)) for l in f.loops]
+            if self.repete:
+                self._uv_que_repete(f, uv, pts)
+                continue
             u0, v0 = min(p[0] for p in pts), min(p[1] for p in pts)
             larg, alt = max(p[0] for p in pts) - u0, max(p[1] for p in pts) - v0
             if not self.cortar and max(larg, alt) > 1.03:
@@ -356,6 +366,20 @@ class Modelo:
                 lu = min(1.0, max(0.0, pu + du)) * (N - 1) / N + 0.5 / N  # meio texel para dentro: não pega a vizinha
                 lv = min(1.0, max(0.0, pv + dv)) * (N - 1) / N + 0.5 / N
                 l[uv].uv = ((col + lu) / COLS, 1 - (lin + 1 - lv) / LINHAS)
+
+    def _uv_que_repete(self, f, uv, pts):
+        """O UV da face que repete: a célula e o ponto em metros, num número só por eixo (o jogo desfaz em ar.ts,
+        GLSL_ATLAS): u = (coluna + 1) × 100 + 50 + metros; v = (linha + 1) × 100 + 50 − metros, no v do glTF (de cima).
+        O plano em metros continua o da vizinha (a textura segue de uma face para a outra, como na grade de 1 m); o galho
+        (o eixo dele) pega um pedaço sorteado, como antes."""
+        du = dv = 0.0
+        if f in self.eixo:
+            du, dv = self.sorte.uniform(0, 1), self.sorte.uniform(0, 1)
+        c = f[self.fam]
+        col, lin = c % COLS, c // COLS
+        for l, (pu, pv) in zip(f.loops, pts):
+            vg = (lin + 1) * 100 + 50 - (pv + dv)
+            l[uv].uv = ((col + 1) * 100 + 50 + pu + du, 1 - vg)  # o Blender guarda o v de baixo; o glTF vira
 
     def _uv_da_estampa(self, f, uv, nome, eixo_u):
         e = ESTAMPAS[nome]

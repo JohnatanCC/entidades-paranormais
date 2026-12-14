@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { arquivoModelo, montarBB } from '../../render/bbmodel'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { AR, brilho, pintado, type Ar } from './ar'
+import { AR, GLSL_ATLAS, brilho, pintado, type Ar } from './ar'
 import type { Caixa } from '../../game/world/colisao'
 import { lowpoly } from './lowpoly'
 import type { Sebe } from './galhos'
@@ -548,12 +548,13 @@ const mexer = (b: { mascara: string; y0: number; y1: number; forca: number }) =>
 
 /** O material de um modelo: a textura dele com a luz pintada; a água e as flores ganham o movimento. O ar (a névoa, a
  *  manta e o halo) é contado nos vértices, como no chão (12/dez, medido: era o mais caro de cada pixel dos modelos, e as
- *  faces do Blender são cortadas em até 1 m, fino o bastante para a névoa macia); as lâmpadas continuam no pixel. */
+ *  faces do Blender são cortadas em até 1 m, fino o bastante para a névoa macia; nas construções, em até 4 m, com a
+ *  textura que se repete: GLSL_ATLAS); as lâmpadas continuam no pixel. A água e o que balança não repetem. */
 function materialDoModelo(ar: Ar, nome: string, mapa: THREE.Texture | null) {
   const extra = { tMapa: { value: mapa } }, pars = 'uniform sampler2D tMapa;\n' + GLSL_CELULA, b = BALANCA[nome]
   if (AGUA.has(nome)) return pintado(ar, { chave: 'proto-modelo-agua', extra, pars, cor: COR_AGUA })
   if (b) return pintado(ar, { chave: 'proto-modelo-' + nome, extra, pars, cor: 'vec3 base = texture2D(tMapa, vUvM).rgb;', mexe: mexer(b) })
-  return pintado(ar, { chave: 'proto-modelo', arNoVertice: true, extra, pars: 'uniform sampler2D tMapa;\n', cor: 'vec3 base = texture2D(tMapa, vUvM).rgb;' })
+  return pintado(ar, { chave: 'proto-modelo', arNoVertice: true, extra, pars: 'uniform sampler2D tMapa;\n' + GLSL_ATLAS, cor: 'vec3 base = amostra(tMapa, vUvM).rgb;' })
 }
 
 /** Junta as geometrias de um modelo numa só (o UV e as normais vêm junto). */

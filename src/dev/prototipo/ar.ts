@@ -204,6 +204,27 @@ vec3 pintar(vec3 base, vec3 mundo, vec3 n, float sombra) {
 }
 `
 
+/** A textura que se repete dentro da célula do atlas (14/dez, o celular: a igreja era 9 mil triângulos de peças e 20 mil
+ *  de cortes de 1 m, para cada pedaço caber numa célula). A face grande do Blender (tools/blender/estilo.py, repete) traz
+ *  no UV a célula e o ponto em metros, num número só: (coluna + 1) × 100 + 50 + metros. O UV comum fica entre 0 e 1.
+ *  celulaUv devolve o UV de verdade, dentro da célula; amostra lê a cor com o tamanho de pixel do plano contínuo (o
+ *  fract pula na emenda, e o mipmap pegaria o nível mais borrado ali: a linha na junta). A amostra é só do pixel. */
+export const GLSL_CELULA_UV = /* glsl */ `#ifndef CELULA_UV
+#define CELULA_UV
+vec2 celulaUv(vec2 uv) {
+  if (uv.x < 50.0) return uv;
+  vec2 c = floor(uv / 100.0) - 1.0;
+  return (c + 0.5 / 32.0 + fract(uv) * (31.0 / 32.0)) / 8.0; // meio texel para dentro: não pega a vizinha
+}
+#endif
+`
+export const GLSL_ATLAS = GLSL_CELULA_UV + /* glsl */ `vec4 amostra(sampler2D t, vec2 uv) {
+  if (uv.x < 50.0) return texture2D(t, uv);
+  vec2 g = uv * (31.0 / 256.0);
+  return textureGrad(t, celulaUv(uv), dFdx(g), dFdy(g));
+}
+`
+
 /** Um material pintado: o Lambert é só a base (a sombra vem de sombraLua); `cor` é o GLSL que dá a cor-base, com
  *  vMundo (o ponto no mundo), n (a normal no mundo) e vUvM (o UV do modelo) à mão, e termina em `vec3 base = ...;`. */
 export function pintado(ar: Ar, o: { chave: string; cor: string; pars?: string; extra?: Record<string, THREE.IUniform>; arNoVertice?: boolean; mexe?: string; depois?: string }) {
@@ -248,7 +269,8 @@ export function brilho(ar: Ar, mapa: THREE.Texture | null, forca: number) {
   pm = instanceMatrix * pm;
   #endif
   vMundo = (modelMatrix * pm).xyz;`)
-    s.fragmentShader = GLSL_AR + 'varying vec3 vMundo;\n' + s.fragmentShader
+    s.fragmentShader = GLSL_AR + GLSL_ATLAS + 'varying vec3 vMundo;\n' + s.fragmentShader
+      .replace('#include <map_fragment>', 'diffuseColor *= amostra(map, vMapUv); // a face grande repete a textura (GLSL_ATLAS)')
       .replace('#include <opaque_fragment>', 'outgoingLight = ar(outgoingLight, vMundo);\n  #include <opaque_fragment>')
   }
   m.customProgramCacheKey = () => 'proto-brilho'
