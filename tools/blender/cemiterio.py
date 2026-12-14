@@ -366,32 +366,26 @@ def grade():
 
 
 def portao():
-    """O portão de duas folhas, fechado (2,56 m; o jogo estica na largura entre os pilares)."""
+    """O portão de duas folhas, fechado (2,56 m; o jogo estica na largura entre os pilares).
+    13/dez: sem os arabescos embaixo e sem a cruz celta no alto (detalhe fino que de longe não aparece);
+    sem a grade do mundo (o ferro é liso), o arco em menos trechos e as pontas sem a tampa escondida: 1240 -> uns 500."""
     m = Modelo('portao', semente=47)
+    m.cortar = False
     for s in (-1, 1):
         alto = lambda x: 1.5 + 0.3 * math.sin((1.25 - abs(x)) / 1.2 * math.pi / 2)  # o arco sobe para o meio
         m.caixa('ferro', (s * 1.25, 0, 0.9), (0.06, 0.06, 1.8), chanfro=0)  # o lado
         m.caixa('ferro', (s * 0.05, 0, 0.92), (0.06, 0.06, 1.84), chanfro=0)  # o meio
         for z in (0.1, 0.56):
             m.caixa('ferro', (s * 0.65, 0, z), (1.2, 0.05, 0.06), chanfro=0)
-        arco = [(s * (1.25 - 1.2 * i / 7), 0) for i in range(8)]
-        m.tubo('ferro', [Vector((x, 0, alto(x))) for x, _ in arco], [0.03] * 8, lados=4)
+        arco = [s * (1.25 - 1.2 * i / 4) for i in range(5)]
+        m.tubo('ferro', [Vector((x, 0, alto(x))) for x in arco], [0.03] * 5, lados=4, tampa=False)
         for i in range(6):  # as barras com as lanças acima do arco
             x = s * (0.21 + 0.17 * i)
             topo = alto(x) + 0.1
             m.caixa('ferro', (x, 0, (0.1 + topo) / 2), (0.03, 0.03, topo - 0.1), chanfro=0)
-            m.tubo('ferro', [Vector((x, 0, topo)), Vector((x, 0, topo + 0.12))], [0.04, 0.004], lados=4, fase=PONTA)
-        for cx in (0.35, 0.85):  # os arabescos embaixo: duas espirais por folha
-            pts = [(s * cx + math.cos(a) * r, 0.33 + math.sin(a) * r * 0.9)
-                   for a, r in ((k * 0.75, 0.19 - k * 0.014) for k in range(11))]
-            m.tubo('ferro', [Vector((x, 0, z)) for x, z in pts], [0.014] * len(pts), lados=3, tampa=False)
+            m.tubo('ferro', [Vector((x, 0, topo)), Vector((x, 0, topo + 0.12))], [0.04, 0.004], lados=4, fase=PONTA, tampa=False)
         argola = m.arco(7, s * 0.14, 0.92, 0.06, 0.06, 0, math.tau)  # a argola
         m.tubo('ferro', [Vector((x, -0.05, z)) for x, z in argola], [0.012] * len(argola), lados=3, tampa=False)
-    # a cruz celta no alto, no meio
-    m.caixa('ferro', (0, 0, 2.0), (0.045, 0.045, 0.42), chanfro=0)
-    m.caixa('ferro', (0, 0, 2.06), (0.26, 0.045, 0.045), chanfro=0)
-    anel = m.arco(9, 0, 2.06, 0.09, 0.09, 0, math.tau)
-    m.tubo('ferro', [Vector((x, 0, z)) for x, z in anel], [0.016] * len(anel), lados=3, tampa=False)
     return m
 
 

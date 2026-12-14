@@ -262,11 +262,12 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
     }
   }
   // a cerca: um pilar a cada 6 m e a grade (um modelo por metro) entre eles; o portão ao sul (z+), entre dois pilares
-  // com lampião (a lâmpada no vidro deles). Os postes em volta, do lampião da direita do portão ao da esquerda
-  const passoCerca = 6 / CERCA, portaoA = Math.asin((PORTAO + 0.4) / CERCA)
+  // com lampião (a lâmpada no vidro deles). Os postes em volta, do lampião da direita do portão ao da esquerda, com o
+  // passo acertado para dar certo nas duas pontas (13/dez: o primeiro e o último ficavam grudados nos lampiões)
+  const portaoA = Math.asin(PORTAO / CERCA), volta = Math.PI * 2 - portaoA * 2, nCerca = Math.round(volta / (6 / CERCA))
   const postes: Poste[] = [{ x: PORTAO, z: CERCA }]
-  for (let a = portaoA; a < Math.PI * 2 - portaoA - 0.01; a += passoCerca) {
-    const x = Math.sin(a) * CERCA, z = Math.cos(a) * CERCA
+  for (let i = 1; i < nCerca; i++) {
+    const a = portaoA + (i * volta) / nCerca, x = Math.sin(a) * CERCA, z = Math.cos(a) * CERCA
     postes.push({ x, z }); por('pilar', x, z, a)
   }
   postes.push({ x: -PORTAO, z: CERCA })
