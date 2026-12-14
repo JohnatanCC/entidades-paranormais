@@ -264,6 +264,12 @@ class Modelo:
             pts = [(l.vert.co.dot(u), l.vert.co.dot(v)) for l in f.loops]
             u0, v0 = min(p[0] for p in pts), min(p[1] for p in pts)
             larg, alt = max(p[0] for p in pts) - u0, max(p[1] for p in pts) - v0
+            if not self.cortar and max(larg, alt) > 1.03:
+                # sem cortar (13/dez), a face maior que a célula pega a célula inteira, com os pixels maiores, em vez de
+                # esticar a última fileira: serve para o que fica longe (os pinheiros)
+                e = 1.0 / max(larg, alt)
+                pts = [(a * e, b * e) for a, b in pts]
+                u0, v0, larg, alt = u0 * e, v0 * e, larg * e, alt * e
             cu = math.floor(sum(p[0] for p in pts) / len(pts))
             cv = math.floor(sum(p[1] for p in pts) / len(pts))
             if f not in self.eixo and u0 - cu > -0.03 and u0 + larg - cu < 1.03 and v0 - cv > -0.03 and v0 + alt - cv < 1.03:

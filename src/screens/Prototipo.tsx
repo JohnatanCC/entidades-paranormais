@@ -36,7 +36,7 @@ type Medir = { onPasso: (t: string) => void; onFim: (r: Resultado[], info: strin
 
 type Estilo = 'blocos' | 'lowpoly'
 
-function Cena({ nevoa, camadas, nuvens, tela, medir, estilo, dia, igreja, gralhas }: { nevoa: Nevoa; camadas: Camadas; nuvens: number; tela: Tela | null; medir: Medir | null; estilo: Estilo; dia: boolean; igreja: boolean; gralhas: boolean }) {
+function Cena({ nevoa, camadas, nuvens, tela, medir, estilo, dia, igreja, gralhas, floresta }: { nevoa: Nevoa; camadas: Camadas; nuvens: number; tela: Tela | null; medir: Medir | null; estilo: Estilo; dia: boolean; igreja: boolean; gralhas: boolean; floresta: boolean }) {
   const gl = useThree((s) => s.gl)
   const { ar, cemiterio, grama, galhos, corvos, ceu, lua, ares, sombra } = useMemo(() => {
     const ar = novoAr()
@@ -67,6 +67,8 @@ function Cena({ nevoa, camadas, nuvens, tela, medir, estilo, dia, igreja, gralha
   useEffect(() => {
     for (const o of cemiterio.grupo.children) if (o.name.startsWith('bloco 0,0,') || o.name.startsWith('vitral')) o.visible = igreja
   }, [cemiterio, igreja])
+  // e a floresta de planos (floresta.ts): o recorte de cada pixel pesa na placa do celular
+  useEffect(() => { const f = cemiterio.grupo.getObjectByName('floresta'); if (f) f.visible = floresta }, [cemiterio, floresta])
   useFrame((s, dt) => {
     const t = s.clock.elapsedTime
     corvos?.passo(dt)
@@ -110,8 +112,8 @@ export function Prototipo({ go }: { go: Go }) {
   const [tabela, setTabela] = useState<{ r: Resultado[]; info: string } | null>(null)
   const medir = useMemo<Medir>(() => ({ onPasso: setPasso, onFim: (r, info) => { setTabela({ r, info }); setMedindo(false); setPasso('') } }), [])
   const comecarMedir = () => { setAndar(false); setTabela(null); setMedindo(true) }
-  // o teste do celular: a igreja e as Gralhas, de ligar e desligar (trocar as Gralhas recomeça o passeio no portão)
-  const [igreja, setIgreja] = useState(true), [gralhas, setGralhas] = useState(true)
+  // o teste do celular: a igreja, as Gralhas e a floresta, de ligar e desligar (trocar as Gralhas recomeça o passeio no portão)
+  const [igreja, setIgreja] = useState(true), [gralhas, setGralhas] = useState(true), [floresta, setFloresta] = useState(true)
   const [camadas, setCamadas] = useState<Camadas>({ bancos: true, halo: true, planos: true, chao: true, grama: true })
   // o teste do criador de mapas: o mouse travado, a dica, a mira, o escuro da queda e o HUD
   const [travado, setTravado] = useState(false)
@@ -136,7 +138,7 @@ export function Prototipo({ go }: { go: Go }) {
       </header>
       <div className="vista prototipo">
         <Canvas camera={{ position: [0, 9, 50], fov: 50, near: 0.1, far: 400 }} {...canvasDoNivel(definicao)}>
-          {(estilo === 'blocos' || carregado) && <Cena nevoa={nevoa} camadas={camadas} nuvens={nuvens} tela={andar && !medindo ? tela : null} medir={medindo ? medir : null} estilo={estilo} dia={dia} igreja={igreja} gralhas={gralhas} />}
+          {(estilo === 'blocos' || carregado) && <Cena nevoa={nevoa} camadas={camadas} nuvens={nuvens} tela={andar && !medindo ? tela : null} medir={medindo ? medir : null} estilo={estilo} dia={dia} igreja={igreja} gralhas={gralhas} floresta={floresta} />}
           <Desempenho onTexto={setMedida} />
           {!andar && <GanchosDaTela />}
           {!andar && !medindo && <OrbitControls makeDefault target={[0, 1, -8]} maxPolarAngle={1.5} minDistance={2} maxDistance={80} />}
@@ -185,6 +187,7 @@ export function Prototipo({ go }: { go: Go }) {
           {marca('grama', 'a grama')}
           <label><input type="checkbox" checked={igreja} onChange={(ev) => setIgreja(ev.target.checked)} /> a igreja</label>
           <label><input type="checkbox" checked={gralhas} onChange={(ev) => setGralhas(ev.target.checked)} /> as Gralhas (recomeça no portão)</label>
+          <label><input type="checkbox" checked={floresta} onChange={(ev) => setFloresta(ev.target.checked)} /> a floresta</label>
           <label>as nuvens <input type="range" min={0} max={1} step={0.05} value={nuvens} onChange={(ev) => setNuvens(Number(ev.target.value))} /></label>
         </section>
         <section>

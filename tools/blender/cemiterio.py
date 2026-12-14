@@ -120,11 +120,14 @@ def toco():
 
 
 def pinheiro():
-    """O pinheiro (7,5 m; são 150 em volta: poucos triângulos): o tronco e cinco andares de copa em cone, tortos."""
+    """O pinheiro (7,5 m; são 70 em volta: poucos triângulos): o tronco e cinco andares de copa em cone, tortos.
+    13/dez (o celular): 464 -> 70 triângulos: sem a grade do mundo (fica longe, atrás da cerca: os pixels maiores não
+    aparecem) e sem as tampas dos cones (ninguém passa por baixo)."""
     m = Modelo('pinheiro', semente=65)
+    m.cortar = False
     m.tubo('casca', [Vector((0, 0, 0)), Vector((0, 0, 2.2))], [0.17, 0.13], lados=5, tampa=False)
     for i, (z0, z1, r) in enumerate(((1.0, 2.5, 1.45), (2.0, 3.6, 1.22), (3.0, 4.6, 1.0), (4.0, 5.6, 0.78), (5.0, 7.5, 0.58))):
-        m.tubo('pinho', [Vector((0, 0, z0)), Vector((0, 0, z1))], [r, 0.03], lados=7, fase=i * 0.45, torto=0.06)
+        m.tubo('pinho', [Vector((0, 0, z0)), Vector((0, 0, z1))], [r, 0.03], lados=7, fase=i * 0.45, torto=0.06, tampa=False)
     return m
 
 
@@ -299,23 +302,27 @@ PONTA = math.pi / 4  # a fase que alinha uma pirâmide de 4 lados com as caixas
 
 
 def _pilar(m):
-    """O corpo do pilar (até 1,91 m): a base, os blocos, a moldura gótica na frente (-y), o capitel e o topo."""
-    m.caixa('blocos', (0, 0, 0.095), (0.76, 0.76, 0.19), facetas=1, torto=0.01)
-    m.caixa('pedra-musgo', (0.16, -0.12, 0.2), (0.4, 0.46, 0.03), facetas=1, torto=0.01)
-    m.caixa('blocos', (0, 0, 0.94), (0.56, 0.56, 1.5), facetas=1, torto=0.007)
+    """O corpo do pilar (até 1,91 m): a base, os blocos, a moldura gótica na frente (-y), o capitel e o topo.
+    13/dez (o celular; são 38): 510 -> uns 160 triângulos. Blocos retos: sem a grade do mundo (o corpo em dois blocos de
+    0,75 m, que cabem na célula da textura), sem as facetas e sem as faces escondidas (embaixo e onde um encosta no outro)."""
+    m.cortar = False
+    m.tirar(m.caixa('blocos', (0, 0, 0.095), (0.76, 0.76, 0.19), torto=0.008, chanfro=0), (0, 0, -1))
+    m.tirar(m.caixa('pedra-musgo', (0.16, -0.12, 0.2), (0.4, 0.46, 0.03), torto=0.008, chanfro=0), (0, 0, -1))
+    for z in (0.565, 1.315):
+        m.tirar(m.caixa('blocos', (0, 0, z), (0.56, 0.56, 0.75), chanfro=0), (0, 0, 1), (0, 0, -1))
     # a moldura em arco ogival e o fundo liso dela
     ogiva = [(-0.15, 0.6), (-0.15, 1.18), (-0.12, 1.32), (-0.06, 1.42), (0, 1.47), (0.06, 1.42), (0.12, 1.32), (0.15, 1.18), (0.15, 0.6)]
     m.perfil('pedra', list(reversed(ogiva)), -0.29, -0.275, torto=0.003)
-    m.tubo('pedra', [Vector((x, -0.3, z)) for x, z in ogiva], [0.028] * len(ogiva), lados=4, torto=0.003)
+    m.tubo('pedra', [Vector((x, -0.3, z)) for x, z in ogiva], [0.028] * len(ogiva), lados=3, torto=0.003, tampa=False)
     m.caixa('pedra', (0, -0.3, 0.57), (0.38, 0.08, 0.05), torto=0.004, chanfro=0)  # o peitoril
-    m.caixa('pedra', (0, 0, 1.75), (0.68, 0.68, 0.12), facetas=1, torto=0.008)  # o capitel
-    m.caixa('pedra', (0, 0, 1.86), (0.5, 0.5, 0.1), facetas=1, torto=0.006)  # o topo
+    m.caixa('pedra', (0, 0, 1.75), (0.68, 0.68, 0.12), torto=0.006, chanfro=0)  # o capitel
+    m.tirar(m.caixa('pedra', (0, 0, 1.86), (0.5, 0.5, 0.1), torto=0.004, chanfro=0), (0, 0, -1))  # o topo
 
 
 def pilar():
     m = Modelo('pilar', semente=41)
     _pilar(m)
-    m.tubo('pedra', [Vector((0, 0, 1.91)), Vector((0, 0, 2.28))], [0.2, 0.012], lados=4, fase=PONTA, torto=0.004)  # a pirâmide
+    m.tubo('pedra', [Vector((0, 0, 1.91)), Vector((0, 0, 2.28))], [0.2, 0.012], lados=4, fase=PONTA, torto=0.004, tampa=False)  # a pirâmide
     return m
 
 

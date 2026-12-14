@@ -1,17 +1,19 @@
 // A floresta de longe (13/dez, a pedido): pinheiros de mentira, dois planos cruzados com um pinheiro pintado em pixel
 // (como a grama e as flores do Minecraft), num anel em volta do cemitério, além dos pinheiros de verdade. Longe, no escuro
-// e na névoa, ninguém vê que são planos; cada um custa 4 triângulos (os de verdade, 460), todos numa malha de cópias só.
+// e na névoa, ninguém vê que são planos; cada um custa 4 triângulos (os de verdade, 80), todos numa malha de cópias só.
 // - A luz é simples: o céu de cima e a névoa do resto (ar.ts), contadas nos vértices, e mais escura (FLORESTA.escuro)
 //   para esconder o desenho; sem lua, sem sombra, sem lâmpada.
 // - O pixel vazio é descartado (recorte duro, como a grama): nada de transparência suave, que pesa no celular e acende
 //   a borda na névoa.
+// - 13/dez, o celular caiu de 60 para 20 fps com ela: o pixel recortado custa caro na placa do celular. Menos árvores,
+//   num anel mais estreito, e desenhada depois de todo o resto: o pixel que o cemitério já cobre nem chega a ser pintado.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLSL_AR, type Ar } from './ar'
 
 // quantos, o anel (m do centro), a altura (m, sorteada), o quanto escurece e o caminho do portão que fica aberto (a meia
 // largura, em m, para z > 0)
-export const FLORESTA = { quantos: 320, de: 64, ate: 96, altura: [6, 10], escuro: 0.55, portao: 9 }
+export const FLORESTA = { quantos: 160, de: 64, ate: 84, altura: [6, 10], escuro: 0.55, portao: 9 }
 
 /** Os pinheiros pintados em pixel: VARIANTES lado a lado, de L × A px (o mais alto, o largo, o torto). Andares de galhos
  *  em triângulo, com a borda serrilhada, o lado de cá mais claro e o de lá escuro; o tronco escuro embaixo. */
@@ -93,6 +95,7 @@ export function montarFloresta(ar: Ar, altura: (x: number, z: number) => number)
   geo.setAttribute('aVariante', variantes)
   const malha = new THREE.InstancedMesh(geo, mat, lista.length)
   malha.name = 'floresta'
+  malha.renderOrder = 1 // depois dos opacos: o teste de profundidade descarta o que está atrás da cerca e dos pinheiros
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), t = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
   lista.forEach((f, i) => {
     malha.setMatrixAt(i, m.compose(p.set(f.x, altura(f.x, f.z) - 0.1, f.z), q.setFromAxisAngle(Y, f.giro), t.set(f.h, f.h, f.h)))
