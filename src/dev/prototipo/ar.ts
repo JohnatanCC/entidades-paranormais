@@ -258,9 +258,21 @@ export function pintado(ar: Ar, o: { chave: string; cor: string; pars?: string; 
 }
 
 /** O que brilha sozinho (os blocos "luz_": as janelas da capela, as velas): sem luz nenhuma, mas dentro do ar. Sem isto
- *  ele aparecia aceso através da névoa, como se estivesse na frente dela (11/dez). */
-export function brilho(ar: Ar, mapa: THREE.Texture | null, forca: number) {
+ *  ele aparecia aceso através da névoa, como se estivesse na frente dela (11/dez). atlas (o dos objetos do Blender,
+ *  14/dez): a chama das velas, um plano pintado, tem o vazio recortado (o 4º canal) e troca entre dois quadros
+ *  (CELULA_CHAMA e a vizinha da direita), cada vela no seu tempo (as voltas inteiras do u, gravadas pelo Blender:
+ *  o "salto" de cada vela); os dois lados. */
+export const CELULA_CHAMA = 50 // tools/blender/cemiterio.py, a estampa 'chama' (coluna 2, linha 6)
+export function brilho(ar: Ar, mapa: THREE.Texture | null, forca: number, atlas = false) {
   const m = new THREE.MeshBasicMaterial({ map: mapa, color: new THREE.Color(forca, forca, forca) })
+  const cor = atlas ? /* glsl */ `vec2 uvc = vMapUv;
+  float salto = floor(uvc.x);
+  if (uvc.x < 50.0 && abs(floor(uvc.y * 8.0) * 8.0 + floor(fract(uvc.x) * 8.0) - ${CELULA_CHAMA}.0) < 0.5
+      && mod(floor(uT * (5.0 + salto) + salto * 0.37), 2.0) > 0.5) uvc.x += 0.125;
+  vec4 tx = amostra(map, uvc);
+  if (tx.a < 0.5) discard;
+  diffuseColor *= tx;` : 'diffuseColor *= amostra(map, vMapUv); // a face grande repete a textura (GLSL_ATLAS)'
+  if (atlas) m.side = THREE.DoubleSide
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, ar.u)
     s.vertexShader = 'varying vec3 vMundo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -270,9 +282,9 @@ export function brilho(ar: Ar, mapa: THREE.Texture | null, forca: number) {
   #endif
   vMundo = (modelMatrix * pm).xyz;`)
     s.fragmentShader = GLSL_AR + GLSL_ATLAS + 'varying vec3 vMundo;\n' + s.fragmentShader
-      .replace('#include <map_fragment>', 'diffuseColor *= amostra(map, vMapUv); // a face grande repete a textura (GLSL_ATLAS)')
+      .replace('#include <map_fragment>', cor)
       .replace('#include <opaque_fragment>', 'outgoingLight = ar(outgoingLight, vMundo);\n  #include <opaque_fragment>')
   }
-  m.customProgramCacheKey = () => 'proto-brilho'
+  m.customProgramCacheKey = () => 'proto-brilho' + (atlas ? '-atlas' : '')
   return m
 }

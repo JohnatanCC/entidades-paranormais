@@ -484,14 +484,19 @@ def _velas(m, cx, cy, z, n, sorte_alt):
     m.tirar(m.caixa('pedra', (cx, cy, z / 2), (0.55, 0.5, z), chanfro=0, torto=0.01), (0, 0, -1))
     for i in range(n):
         x, y = cx + (i - (n - 1) / 2) * 0.15, cy + (0.06 if i % 2 else -0.06)
-        h = sorte_alt[i % len(sorte_alt)]
-        m.tubo('cera', [Vector((x, y, z)), Vector((x, y, z + h))], [0.045, 0.04], lados=4, fase=PONTA)
-        m.tubo('luz', [Vector((x, y, z + h + 0.01)), Vector((x, y, z + h + 0.09))], [0.022, 0.002], lados=3, tampa=False)
+        _vela(m, x, y, z, sorte_alt[i % len(sorte_alt)])
 
 
 def _vela(m, x, y, z, h):
-    m.tubo('cera', [Vector((x, y, z)), Vector((x, y, z + h))], [0.045, 0.04], lados=6)
-    m.tubo('luz', [Vector((x, y, z + h + 0.01)), Vector((x, y, z + h + 0.09))], [0.022, 0.002], lados=4)
+    """A vela (14/dez, a pedido: em planos): dois planos cruzados de cera, finos (o desenho dos dois lados), e dois da
+    chama, que o jogo anima. A estampa conta do alto da vela: o escorrido fica em cima em qualquer altura."""
+    alto, salto = Vector((x, y, z + h)), m.sorte.randint(0, 3)  # o tempo da chama: as velas vizinhas não piscam juntas
+    for a in (0.4, 0.4 + math.pi / 2):
+        e, n = (math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0)
+        v = m.caixa('cera', (x, y, z + h / 2), (0.09, 0.006, h), giro=(0, 0, math.degrees(a)), chanfro=0)
+        m.tirar(v, (0, 0, 1), (0, 0, -1))
+        m.estampar(v, 'vela', e, n, (-n[0], -n[1], 0), centro=alto)
+        _cartao(m, 'chama', alto, e[:2], 0.07, -0.01, 0.13, fam='luz', local=True, salto=salto)
 
 
 def _folha(m, hx, sinal, giro):
@@ -1262,7 +1267,6 @@ def arandela():
     m.tubo('ferro', [Vector((0, -0.04, -0.08)), Vector((0, -0.18, -0.06)), Vector((0, -0.26, 0.02)), Vector((0, -0.28, 0.1))], [0.018] * 4, lados=4)
     m.tubo('ferro', [Vector((0, -0.28, 0.1)), Vector((0, -0.28, 0.15))], [0.05, 0.07], lados=6)
     _vela(m, 0, -0.28, 0.15, 0.17)
-    m.tubo('cera', [Vector((0.05, -0.28, 0.15)), Vector((0.06, -0.28, 0.08))], [0.018, 0.008], lados=4)  # a cera escorrida
     return m
 
 
@@ -1336,44 +1340,196 @@ def arbusto_flores():
     return m
 
 
+# ---- as flores em planos (14/dez, a pedido: eram bolas e cones, 3D): o desenho pintado numa estampa com recorte (o
+# vazio é transparente: o jogo descarta), em planos cruzados que balançam, como a grama e os raminhos
+def _tela(nome, fundo):
+    """A estampa vazia: transparente (o 4º número 0), com a cor do fundo no vazio (a borda do recorte não clareia)."""
+    e = ESTAMPAS_TAM[nome]
+    return [[(*fundo, 0.0) for _ in range(e[0] * 32)] for _ in range(e[1] * 32)]
+
+
+def _px(img, nome, x, z, cor):
+    c, r = no_pixel(nome, x, z)
+    if 0 <= int(r) < len(img) and 0 <= int(c) < len(img[0]):
+        img[int(r)][int(c)] = (*cor, 1.0)
+
+
+def _traco(img, nome, pts, cor, passos=80):
+    """Uma linha de 1 pixel pelos pontos (x z), curva se forem 3 (a curva de Bézier)."""
+    for i in range(passos + 1):
+        t = i / passos
+        if len(pts) == 3:
+            (x0, z0), (x1, z1), (x2, z2) = pts
+            x, z = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * x1 + t * t * x2, (1 - t) ** 2 * z0 + 2 * (1 - t) * t * z1 + t * t * z2
+        else:
+            (x0, z0), (x1, z1) = pts
+            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+        _px(img, nome, x, z, cor(t) if callable(cor) else cor)
+
+
+ESTAMPAS_TAM = {'roseira': (2, 2), 'lirios': (2, 1)}
+CASCA = ((0.13, 0.08, 0.06), (0.22, 0.14, 0.09))
+FOLHA = ((0.1, 0.2, 0.08), (0.17, 0.3, 0.11), (0.26, 0.4, 0.15))
+
+
+def _pinta_roseira():
+    """A roseira seca: sete galhos escuros saindo do pé, com espinhos e umas folhas, e as rosas vermelhas nas pontas
+    (as pétalas em três tons, o miolo escuro e a sépala verde embaixo)."""
+    img, s = _tela('roseira', CASCA[0]), random.Random(301)
+    ROSA = ((0.3, 0.02, 0.05), (0.58, 0.05, 0.08), (0.8, 0.15, 0.14))
+    pontas = []
+    for i in range(7):
+        a = -0.5 + i / 6 + s.uniform(-0.06, 0.06)
+        h = s.uniform(0.75, 1.25) if abs(a) < 0.35 else s.uniform(0.55, 0.95)
+        pts = [(s.uniform(-0.03, 0.03), 0.0), (a * 0.25, h * 0.55), (a * 0.62, h)]
+        _traco(img, 'roseira', pts, lambda t: CASCA[t > 0.3])
+        if i in (2, 3, 4):  # os do meio, mais grossos no pé
+            _traco(img, 'roseira', [(pts[0][0] + 0.022, 0.0), (pts[1][0] + 0.02, pts[1][1] * 0.6)], CASCA[0])
+        for k in range(3):  # os espinhos e as folhas pelo galho
+            t = 0.35 + k * 0.2 + s.uniform(-0.05, 0.05)
+            x = (1 - t) ** 2 * pts[0][0] + 2 * (1 - t) * t * pts[1][0] + t * t * pts[2][0]
+            z = (1 - t) ** 2 * pts[0][1] + 2 * (1 - t) * t * pts[1][1] + t * t * pts[2][1]
+            lado = s.choice((-1, 1))
+            if s.random() < 0.5:
+                _px(img, 'roseira', x + lado * 0.022, z + 0.01, CASCA[1])
+            else:
+                for dx, dz, f in ((1, 0, 1), (2, 1, 2), (1, 1, 0), (2, 0, 1)):
+                    _px(img, 'roseira', x + lado * dx * 0.022, z + dz * 0.022, FOLHA[f])
+        pontas.append(pts[2])
+    for x, z in [p for i, p in enumerate(pontas) if i % 3 != 1]:
+        _px(img, 'roseira', x, z, FOLHA[1])  # a sépala
+        for dx in range(-3, 4):
+            for dz in range(-2, 4):
+                d = math.hypot(dx, dz - 1)
+                if d > 2.8:
+                    continue
+                tom = ROSA[0] if d < 0.9 else ROSA[2] if dz >= 2 and dx <= 0 else ROSA[1]
+                _px(img, 'roseira', x + dx * 0.022, z + 0.03 + dz * 0.022, tom)
+    return img
+
+
+def _pinta_lirios():
+    """Os lírios do canteiro: as hastes, as folhas compridas e os tufos verdes, as trombetas brancas viradas para o
+    lado com o miolo amarelo."""
+    img, s = _tela('lirios', FOLHA[0]), random.Random(303)
+    BRANCO = ((0.66, 0.64, 0.6), (0.86, 0.84, 0.8), (0.97, 0.96, 0.92))
+    for i in range(6):  # os tufos baixos
+        x = -0.6 + i * 0.24 + s.uniform(-0.04, 0.04)
+        for k in range(4):
+            _traco(img, 'lirios', [(x, 0.17), (x + s.uniform(-0.08, 0.08), 0.17 + s.uniform(0.06, 0.14))], FOLHA[k % 3])
+    for i in range(5):
+        x, h, lado = -0.5 + i * 0.25 + s.uniform(-0.03, 0.03), s.uniform(0.32, 0.52), (-1, 1)[i % 2]
+        for k in (-1, 1):  # as folhas compridas
+            _traco(img, 'lirios', [(x, 0.17), (x + k * 0.05, 0.3), (x + k * 0.16, 0.36 + s.uniform(0, 0.1))], lambda t: FOLHA[1 + (t > 0.5)])
+        topo = (x + lado * 0.02, 0.17 + h)
+        _traco(img, 'lirios', [(x, 0.17), topo], FOLHA[1])
+        for j in range(6):  # a trombeta: abre do topo da haste para o lado
+            for dz in range(-(j // 2), j // 2 + 1):
+                tom = BRANCO[0] if dz < 0 else BRANCO[2] if dz == j // 2 and j > 1 else BRANCO[1]
+                _px(img, 'lirios', topo[0] + lado * (j + 1) * 0.02, topo[1] + 0.02 + dz * 0.019, tom)
+        _px(img, 'lirios', topo[0] + lado * 0.04, topo[1] + 0.02, (0.9, 0.74, 0.3))
+    return img
+
+
+estampa('roseira', cel=(6, 4), tam=ESTAMPAS_TAM['roseira'], u=(-0.7, 0.7), v=(0.0, 1.4), pintar=_pinta_roseira)
+estampa('lirios', cel=(0, 6), tam=ESTAMPAS_TAM['lirios'], u=(-0.66, 0.66), v=(0.17, 0.77), pintar=_pinta_lirios)
+
+
+def _cartao(m, nome, centro, eixo, larg, z0, z1, fam='folhas', local=False, salto=0):
+    """Um plano em pé com a estampa (sem espessura: o jogo desenha os dois lados), largo ao longo do eixo (x y). O u
+    da estampa é a posição ao longo do eixo, contada da origem do modelo: o plano mostra o pedaço do desenho que fica
+    no lugar dele; local = contada do centro (a chama: a mesma em todas as velas). salto: o tempo da chama
+    (_uv_da_estampa). Fora da grade do mundo (de_tubo): o corte tiraria a estampa."""
+    e = Vector((eixo[0], eixo[1], 0)).normalized()
+    c = Vector(centro)
+    vs = [m.bm.verts.new(c + e * k * larg / 2 + Vector((0, 0, z))) for k, z in ((-1, z0), (1, z0), (1, z1), (-1, z1))]
+    f = m.bm.faces.new(vs)
+    m._acabar(vs, fam, 0, 0)
+    m.de_tubo.update(vs)
+    m.estampas[f] = (nome, e, c if local else None, salto)
+
+
+# ---- as velas em planos (14/dez, a pedido: eram tubos de cera com a chama em cone): o corpo pintado com a cera escorrida
+# e a chama em dois quadros, que o jogo troca (ar.ts, brilho: CELULA_CHAMA)
+CERA = ((0.62, 0.55, 0.42), (0.78, 0.71, 0.55), (0.88, 0.82, 0.66), (0.95, 0.91, 0.78))
+
+
+def _pinta_vela():
+    """O corpo da vela (64 px por metro, contado do alto dela: o escorrido fica sempre em cima): as beiradas na sombra,
+    o claro de um lado, a borda de cima e os pingos que descem."""
+    img, s = [], random.Random(311)
+    for r in range(32):
+        linha = []
+        for c in range(32):
+            x, z = _do_pixel('vela', c + 0.5, r + 0.5)
+            tom = 0 if abs(x) > 0.033 else 1 if x > 0.012 else 3 if -0.02 < x < -0.008 else 2
+            linha.append(CERA[tom])
+        img.append(linha)
+    for c in range(32):
+        x, _ = _do_pixel('vela', c + 0.5, 0)
+        if abs(x) < 0.05:
+            img[0][c] = CERA[3]  # a borda de cima
+            img[1][c] = CERA[2] if abs(x) < 0.033 else CERA[1]
+            if s.random() < 0.4:  # um pingo
+                for r in range(2, 2 + s.randint(2, 7)):
+                    img[r][c] = CERA[3] if r % 3 else CERA[2]
+    return img
+
+
+def _pinta_chama(quadro):
+    """A chama (em dois quadros: o segundo mais alta e torta para o lado): a beirada laranja, o amarelo por dentro, o
+    miolo quase branco embaixo e o pavio escuro; o resto vazio (o recorte)."""
+    img = [[(1.0, 0.55, 0.15, 0.0) for _ in range(32)] for _ in range(32)]
+    alto, torto = (0.1, 0.0) if quadro == 0 else (0.115, 0.012)
+    for r in range(32):
+        for c in range(32):
+            x, z = _do_pixel('chama' if quadro == 0 else 'chama2', c + 0.5, r + 0.5)
+            if z < 0.012:
+                if abs(x) < 0.005 and z > -0.001:
+                    img[r][c] = (0.08, 0.06, 0.05, 1.0)  # o pavio
+                continue
+            t = (z - 0.012) / alto
+            if t > 1:
+                continue
+            meia = 0.022 * math.sin(math.pi * min(1.0, t * 1.6) ** 0.7) * (1 - t) ** 0.6 + 0.004
+            d = abs(x - torto * t * t) / meia
+            if d > 1:
+                continue
+            cor = (1.0, 0.95, 0.75) if d < 0.45 and t < 0.35 else (1.0, 0.82, 0.35) if d < 0.7 and t < 0.75 else (1.0, 0.5, 0.12)
+            img[r][c] = (*cor, 1.0)
+    return img
+
+
+estampa('vela', cel=(4, 4), tam=(1, 1), u=(-0.25, 0.25), v=(-0.5, 0.0), pintar=_pinta_vela)
+estampa('chama', cel=(2, 6), tam=(1, 1), u=(-0.125, 0.125), v=(-0.02, 0.23), pintar=lambda: _pinta_chama(0))
+estampa('chama2', cel=(3, 6), tam=(1, 1), u=(-0.125, 0.125), v=(-0.02, 0.23), pintar=lambda: _pinta_chama(1))
+
+
 def roseira():
-    """A roseira morta: os galhos secos saindo do pé, umas folhas e as rosas vermelhas nas pontas. 14/dez: os galhos de
-    3 lados, sem os espinhos; a rosa é a bola, sem as pétalas soltas (732 -> uns 220 triângulos)."""
+    """A roseira morta (14/dez: era 3D, galhos de 3 lados e as rosas em bolas, uns 220 triângulos): três planos
+    cruzados com a roseira pintada (6 triângulos)."""
     m = Modelo('roseira', semente=97)
-    for i in range(6):
-        a = i / 6 * math.tau + m.sorte.uniform(-0.3, 0.3)
-        lean = m.sorte.uniform(0.25, 0.5)
-        alto = m.sorte.uniform(0.8, 1.25)
-        pts = [Vector((0, 0, 0)), Vector((math.cos(a + 0.2) * lean * 0.6, math.sin(a + 0.2) * lean * 0.6, alto * 0.6)),
-               Vector((math.cos(a + 0.5) * lean, math.sin(a + 0.5) * lean, alto))]
-        m.tubo('casca', pts, [0.03, 0.018, 0.008], lados=3, torto=0.01, tampa=False)
-        if i % 2:
-            m.caixa('folhas', (pts[1].x, pts[1].y, pts[1].z - 0.05), (0.12, 0.06, 0.02), giro=(20, 0, math.degrees(a)), chanfro=0)
-        if i % 3 != 2:
-            p = pts[2]
-            m.esfera('tecido', (p.x, p.y, p.z + 0.03), 0.07, torto=0.012)
+    m.cortar = False
+    for k in range(3):
+        a = k * math.pi / 3 + 0.3
+        _cartao(m, 'roseira', (0, 0, 0), (math.cos(a), math.sin(a)), 1.4, 0, 1.4)
     return m
 
 
 def canteiro():
     """O canteiro (1,6 x 0,8 m): a borda de blocos, a terra, os lírios brancos com as folhas compridas e os tufos.
-    14/dez: a borda em blocos retos, a terra só por cima; cinco lírios de 3 lados (764 -> uns 200 triângulos)."""
+    14/dez: a borda em blocos retos, a terra só por cima; os lírios e os tufos pintados em seis planos (dois de
+    comprido em cada fileira, em metades, e dois de través), 96 triângulos, quase todos da borda (eram 764)."""
     m = Modelo('canteiro', semente=99)
     for s in (-1, 1):
         m.tirar(m.caixa('blocos', (0, s * 0.33, 0.11), (1.6, 0.14, 0.22), chanfro=0, torto=0.006), (0, 0, -1))
         m.tirar(m.caixa('blocos', (s * 0.73, 0, 0.11), (0.14, 0.52, 0.22), chanfro=0, torto=0.006), (0, 0, -1), (0, 1, 0), (0, -1, 0))
     m.tirar(m.caixa('terra', (0, 0, 0.1), (1.32, 0.52, 0.14), chanfro=0), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))
-    for i in range(5):
-        x, y = -0.5 + i * 0.25 + m.sorte.uniform(-0.04, 0.04), m.sorte.uniform(-0.12, 0.12)
-        h = m.sorte.uniform(0.35, 0.55)
-        m.tubo('folhas', [Vector((x, y, 0.17)), Vector((x + 0.02, y, 0.17 + h))], [0.012, 0.01], lados=3, tampa=False)
-        b = m.sorte.uniform(0, math.tau)  # a folha comprida
-        m.caixa('folhas', (x + math.cos(b) * 0.07, y + math.sin(b) * 0.07, 0.25), (0.18, 0.04, 0.012), giro=(0, -35, math.degrees(b)), chanfro=0)
-        b = m.sorte.uniform(0, math.tau)  # o lírio: a trombeta branca aberta para o lado
-        topo = Vector((x + 0.02, y, 0.17 + h))
-        m.tubo('marmore', [topo, topo + Vector((math.cos(b) * 0.12, math.sin(b) * 0.12, 0.03))], [0.015, 0.06], lados=3, tampa=False)
-        if i % 2:
-            _tufo(m, (x + 0.1, -y * 0.7, 0.2), 0.1)
+    for y in (-0.1, 0.1):  # cada plano com no máximo 1 m (o maior seria partido e perderia a estampa)
+        for x in (-0.33, 0.33):
+            _cartao(m, 'lirios', (x, y, 0), (1, 0), 0.66, 0.17, 0.77)
+    for x in (-0.36, 0.36):
+        _cartao(m, 'lirios', (x, 0, 0), (0, 1), 0.5, 0.17, 0.77)
     return m
 
 

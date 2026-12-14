@@ -73,7 +73,8 @@ def no_pixel(nome, x, z):
     e = ESTAMPAS[nome]
     W, H = e['tam'][0] * N, e['tam'][1] * N
     return (x - e['u'][0]) / (e['u'][1] - e['u'][0]) * W, (e['v'][1] - z) / (e['v'][1] - e['v'][0]) * H
-ACESAS = ('luz', 'vitral')  # as famílias que vão no material luz (o jogo faz brilhar)
+ACESAS = ('luz',)  # as famílias que vão no material luz (o jogo faz brilhar)
+VIDROS = ('vitral',)  # as que vão no material vidro (14/dez, a pedido: o vitral sem o brilho, meio transparente)
 CABE = 0.98  # o maior lado de uma face (m) que cabe numa célula de 1 m
 
 
@@ -104,8 +105,9 @@ def atlas(caminho):
         for y in range(h):
             for x, c in enumerate(linhas[h - 1 - y]):  # o Blender conta de baixo
                 j = ((y0 + y) * W + x0 + x) * 4
-                px[j:j + 4] = [c[0], c[1], c[2], 1.0]
-    img = bpy.data.images.new('atlas', W, H, alpha=False)
+                # o 4º número, se vier, é o recorte (14/dez: as flores em planos; 0 = vazio, o jogo descarta)
+                px[j:j + 4] = [c[0], c[1], c[2], c[3] if len(c) > 3 else 1.0]
+    img = bpy.data.images.new('atlas', W, H, alpha=True)
     img.pixels = px
     img.filepath_raw = caminho
     img.file_format = 'PNG'
@@ -121,7 +123,9 @@ def atlas(caminho):
     mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
     luz = mat.copy()
     luz.name = 'luz'
-    return mat, luz
+    vidro = mat.copy()
+    vidro.name = 'vidro'
+    return mat, luz, vidro
 
 
 class Modelo:
@@ -168,13 +172,14 @@ class Modelo:
         fora = [f for f in faces if any(f.normal.dot(Vector(l)) > 0.9 for l in lados)]
         bmesh.ops.delete(self.bm, geom=fora, context='FACES_ONLY')
 
-    def estampar(self, verts, nome, eixo_u, *lados):
+    def estampar(self, verts, nome, eixo_u, *lados, centro=None):
         """As faces da peça viradas para os lados dados levam a estampa (os dois lados da cabeceira, a frente e o verso
-        do pano): o u segue o eixo_u do modelo, o mesmo dos dois lados, para o desenho cair no lugar da forma."""
+        do pano): o u segue o eixo_u do modelo, o mesmo dos dois lados, para o desenho cair no lugar da forma. centro:
+        o ponto de onde a estampa conta (_uv_da_estampa)."""
         for f in {f for v in verts if v.is_valid for f in v.link_faces}:
             f.normal_update()
             if any(f.normal.dot(Vector(l)) > 0.9 for l in lados):
-                self.estampas[f] = (nome, Vector(eixo_u))
+                self.estampas[f] = (nome, Vector(eixo_u), Vector(centro) if centro is not None else None)
 
     def lascar(self, verts, perto, quanto):
         """Lasca a quina: os vértices perto do ponto (a 1/3 do caminho) entram para dentro, em direção ao meio da peça."""
@@ -381,30 +386,36 @@ class Modelo:
             vg = (lin + 1) * 100 + 50 - (pv + dv)
             l[uv].uv = ((col + 1) * 100 + 50 + pu + du, 1 - vg)  # o Blender guarda o v de baixo; o glTF vira
 
-    def _uv_da_estampa(self, f, uv, nome, eixo_u):
+    def _uv_da_estampa(self, f, uv, nome, eixo_u, centro=None, salto=0):
+        """centro (14/dez, as velas): o u e o v da estampa contados deste ponto, não da origem do modelo (a mesma vela
+        pintada em todas as velas, em qualquer lugar). salto: voltas inteiras somadas ao u (a textura repete, o desenho
+        é o mesmo): o jogo lê como o tempo da chama de cada vela."""
         e = ESTAMPAS[nome]
         w, h = e['tam']
+        c = centro if centro is not None else Vector((0, 0, 0))
         for l in f.loops:
-            lu = (l.vert.co.dot(eixo_u) - e['u'][0]) / (e['u'][1] - e['u'][0])
-            lv = (l.vert.co.z - e['v'][0]) / (e['v'][1] - e['v'][0])
+            lu = ((l.vert.co - c).dot(eixo_u) - e['u'][0]) / (e['u'][1] - e['u'][0])
+            lv = (l.vert.co.z - c.z - e['v'][0]) / (e['v'][1] - e['v'][0])
             lu = min(1.0, max(0.0, lu)) * (w * N - 1) / (w * N) + 0.5 / (w * N)  # meio texel para dentro
             lv = min(1.0, max(0.0, lv)) * (h * N - 1) / (h * N) + 0.5 / (h * N)
-            l[uv].uv = ((e['cel'][0] + lu * w) / COLS, 1 - (e['cel'][1] + h - lv * h) / LINHAS)
+            l[uv].uv = ((e['cel'][0] + lu * w) / COLS + salto, 1 - (e['cel'][1] + h - lv * h) / LINHAS)
 
     def objeto(self, mats):
         """Vira um objeto do Blender, com as faces chapadas e os materiais do atlas (o "luz" só se alguma face acende)."""
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         self.texturizar()
-        acesas = [f[self.fam] in [CELULA[a] for a in ACESAS] for f in self.bm.faces]
+        # o material de cada face: 0 o de tudo, 1 o luz (acende), 2 o vidro (meio transparente); só entram os usados
+        tipo = [1 if f[self.fam] in [CELULA[a] for a in ACESAS] else 2 if f[self.fam] in [CELULA[a] for a in VIDROS] else 0
+                for f in self.bm.faces]
         malha = bpy.data.meshes.new(self.nome)
         self.bm.to_mesh(malha)
         self.bm.free()
-        malha.materials.append(mats[0])
-        if any(acesas):
-            malha.materials.append(mats[1])
-        for p, acesa in zip(malha.polygons, acesas):
+        usados = sorted(set(tipo) | {0})
+        for k in usados:
+            malha.materials.append(mats[k])
+        for p, k in zip(malha.polygons, tipo):
             p.use_smooth = False
-            p.material_index = 1 if acesa else 0
+            p.material_index = usados.index(k)
         ob = bpy.data.objects.new(self.nome, malha)
         bpy.context.scene.collection.objects.link(ob)
         return ob
