@@ -1,7 +1,8 @@
 // Os raminhos dos pinheiros low poly (12/dez, a pedido: folhas que se movem como a grama). Em volta da borda de cada
 // andar da copa, raminhos de agulhas que caem para fora e balançam com o vento: a copa em cone deixa de ter a borda
 // dura. E nas sebes do jardim (12/dez, a pedido), uma camada de raminhos de folhas soltos pela superfície: a sebe deixa
-// de ser uma caixa lisa. Uma malha de cópias só para os dois (uma chamada de desenho): a textura tem as agulhas em cima e
+// de ser uma caixa lisa; nos arbustos (14/dez, que viraram blocos) também, e a hera do poste e do arco (eram bolas) virou
+// raminhos presos em pontos dados (HERA, em cemiterio.ts). Uma malha de cópias só para os dois (uma chamada de desenho): a textura tem as agulhas em cima e
 // as folhas embaixo, e cada raminho diz qual é o dele.
 // - Cada raminho são dois planos cruzados no comprimento (um em pé, um deitado), com a textura pintada em pixel (32 por
 //   metro, na fórmula das texturas: o galhinho, as agulhas do lado de cima claras e as de baixo escuras, a ponta clara).
@@ -90,9 +91,12 @@ void main() {
 
 export interface Galhos { malha: THREE.InstancedMesh; descartar(): void }
 
-/** As sebes do jardim: a geometria de cada tipo (a do Blender) e as cópias dele no cemitério. */
-export interface Sebe { geo: THREE.BufferGeometry; copias: THREE.Matrix4[] }
+/** As sebes e os arbustos do jardim: a geometria de cada tipo (a do Blender) e as cópias dele no cemitério. Ou, na hera
+ *  (14/dez, a pedido: eram bolas de folhas no poste e no arco), os pontos onde ela se prende: x, y, z no referencial do
+ *  modelo e o ângulo (rad, no chão) para onde os raminhos apontam. */
+export interface Sebe { geo: THREE.BufferGeometry; copias: THREE.Matrix4[]; hera?: [number, number, number, number][] }
 const POR_M2 = 3.5 // raminhos de folhas por m² de folha da sebe
+const POR_PONTO = 2 // raminhos em cada ponto da hera
 
 /** Os raminhos de todos os pinheiros (as matrizes das cópias deles, as mesmas do cemitério) e das sebes. */
 export function montarGalhos(ar: Ar, pinheiros: THREE.Matrix4[], sebes: Sebe[]): Galhos {
@@ -130,14 +134,31 @@ export function montarGalhos(ar: Ar, pinheiros: THREE.Matrix4[], sebes: Sebe[]):
   // nas sebes: pontos sorteados na superfície de folhas do modelo (os triângulos da célula das folhas, pelo tamanho; não
   // os virados para baixo), o raminho preso um pouco para dentro e virado para fora, caído
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), nor = new THREE.Vector3()
-  for (const { geo: g, copias } of sebes) {
+  for (const { geo: g, copias, hera } of sebes) {
+    if (hera) {
+      // a hera: em cada ponto, raminhos pendurados para fora, abrindo um pouco para os lados
+      for (const copia of copias) {
+        for (const [x, y, z, ang] of hera) {
+          for (let i = 0; i < POR_PONTO; i++) {
+            e.set(sorte() * 0.8 - 0.4, -(ang + (i - (POR_PONTO - 1) / 2) * 1.1 + sorte() * 0.4 - 0.2), -0.5 - sorte() * 0.5, 'YZX')
+            q.setFromEuler(e)
+            const comp = 0.26 + sorte() * 0.14
+            m.compose(p.set(x, y + sorte() * 0.06, z), q, t.set(comp, 0.5 + sorte() * 0.15, 0.5 + sorte() * 0.15))
+            lista.push(new THREE.Matrix4().multiplyMatrices(copia, m))
+            fases.push(sorte() * 6.28); folhas.push(1)
+          }
+        }
+      }
+      continue
+    }
     const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index
     const tris: { a: number; b: number; c: number; area: number }[] = []
     const vert = (k: number) => (idx ? idx.getX(k) : k)
     for (let k = 0; k < (idx ? idx.count : pos.count); k += 3) {
       const ia = vert(k), ib = vert(k + 1), ic = vert(k + 2)
       const u = (uv.getX(ia) + uv.getX(ib) + uv.getX(ic)) / 3, v = (uv.getY(ia) + uv.getY(ib) + uv.getY(ic)) / 3
-      if (celula(u, v) !== CEL.folhas) continue
+      const c = celula(u, v)
+      if (c !== CEL.folhas && c !== CEL.folhasFlores) continue
       A.fromBufferAttribute(pos, ia); B.fromBufferAttribute(pos, ib); C.fromBufferAttribute(pos, ic)
       nor.crossVectors(B.clone().sub(A), C.clone().sub(A))
       const area = nor.length() / 2

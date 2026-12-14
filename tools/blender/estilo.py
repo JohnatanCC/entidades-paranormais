@@ -5,6 +5,8 @@
 #   32 x 32 = 1 m, e todas moram num atlas só (atlas.png): um material para todos os objetos. Cada face recebe a
 #   textura projetada no plano dela, sem esticar: o "para cima" da textura segue o de cima do mundo (e o comprimento,
 #   nos galhos); a face maior que 1 m é dividida antes, para caber numa célula do atlas;
+# - o detalhe pequeno não é 3D (14/dez): o entalhe, o bordado, o emblema são pintados numa estampa (ESTAMPAS) que cobre
+#   a face plana inteira; fica 3D só o que muda o contorno;
 # - 1 unidade = 1 metro, o pé no chão (z = 0 no Blender, y = 0 no jogo).
 # Roda dentro do Blender (bpy); o cemiterio.py usa.
 import math
@@ -42,10 +44,34 @@ FAMILIAS = {
     'agua': os.path.join(PINTADAS, 'agua.png'),
     'luz': os.path.join(PINTADAS, 'vidro-aceso.png'),  # o que acende (o vidro do lampião): vai no material "luz"
     'penas': os.path.join(PINTADAS, 'penas.png'),  # o corvo do cenário (depois da luz: as células de antes não mudam)
+    'folhas-flores': os.path.join(PINTADAS, 'folhas-flores.png'),  # 14/dez: o arbusto com as flores pintadas
 }
 CELULA = {nome: i for i, nome in enumerate(FAMILIAS)}
-COLS = 4
-LINHAS = math.ceil(len(FAMILIAS) / COLS)
+# 14/dez: 8 x 8 células (256 px), com lugar para as estampas; mudou aqui, muda o celula() do cemiterio.ts
+COLS = 8
+LINHAS = 8
+# As estampas (14/dez, a pedido: o detalhe que era 3D vira pintura numa face plana): o desenho de uma face inteira (a
+# cabeceira do banco, o pano do estandarte), pintado pelo modelo que usa. Cada uma ocupa um retângulo de células do
+# atlas (cel = a coluna e a linha do canto de cima, tam = quantas células) e cobre um retângulo do modelo, em metros:
+# u ao longo do eixo que o modelo dá e v na altura (z). pintar() devolve as linhas de pixels, de cima para baixo.
+ESTAMPAS = {}
+
+
+def estampa(nome, cel, tam, u, v, pintar):
+    for i in range(tam[0]):
+        for j in range(tam[1]):
+            c = (cel[1] + j) * COLS + cel[0] + i
+            if c < len(FAMILIAS) or any(c in e['celulas'] for e in ESTAMPAS.values()):
+                raise ValueError(f'a estampa {nome} cai numa célula ocupada ({c})')
+    ESTAMPAS[nome] = {'cel': cel, 'tam': tam, 'u': u, 'v': v, 'pintar': pintar,
+                      'celulas': {(cel[1] + j) * COLS + cel[0] + i for i in range(tam[0]) for j in range(tam[1])}}
+
+
+def no_pixel(nome, x, z):
+    """O pixel (coluna, linha a partir de cima, em fração) de um ponto do modelo (u, z em metros) na estampa."""
+    e = ESTAMPAS[nome]
+    W, H = e['tam'][0] * N, e['tam'][1] * N
+    return (x - e['u'][0]) / (e['u'][1] - e['u'][0]) * W, (e['v'][1] - z) / (e['v'][1] - e['v'][0]) * H
 ACESAS = ('luz', 'vitral')  # as famílias que vão no material luz (o jogo faz brilhar)
 CABE = 0.98  # o maior lado de uma face (m) que cabe numa célula de 1 m
 
@@ -68,6 +94,16 @@ def atlas(caminho):
             i0, j0 = y * N * 4, ((y0 + y) * W + col * N) * 4
             px[j0:j0 + N * 4] = p[i0:i0 + N * 4]
         bpy.data.images.remove(im)
+    for nome, e in ESTAMPAS.items():
+        linhas = e['pintar']()
+        w, h = e['tam'][0] * N, e['tam'][1] * N
+        if len(linhas) != h or any(len(l) != w for l in linhas):
+            raise ValueError(f'a estampa {nome} tem que ter {w} x {h} px')
+        x0, y0 = e['cel'][0] * N, H - (e['cel'][1] * N + h)
+        for y in range(h):
+            for x, c in enumerate(linhas[h - 1 - y]):  # o Blender conta de baixo
+                j = ((y0 + y) * W + x0 + x) * 4
+                px[j:j + 4] = [c[0], c[1], c[2], 1.0]
     img = bpy.data.images.new('atlas', W, H, alpha=False)
     img.pixels = px
     img.filepath_raw = caminho
@@ -101,6 +137,7 @@ class Modelo:
         # muito e cabe numa célula (a cerca, 13/dez): a face de 1 m pega a célula inteira, e a que passa um pouco estica a
         # última fileira de pixels, sem triângulo a mais
         self.cortar = True
+        self.estampas = {}  # face -> (o nome da estampa, o eixo do u)
 
     # ---- as peças: cada uma devolve os vértices dela, para lascar e entortar só ela
     def caixa(self, fam, centro, tam, giro=(0, 0, 0), chanfro=0.02, torto=0.0, facetas=0):
@@ -124,6 +161,14 @@ class Modelo:
             f.normal_update()
         fora = [f for f in faces if any(f.normal.dot(Vector(l)) > 0.9 for l in lados)]
         bmesh.ops.delete(self.bm, geom=fora, context='FACES_ONLY')
+
+    def estampar(self, verts, nome, eixo_u, *lados):
+        """As faces da peça viradas para os lados dados levam a estampa (os dois lados da cabeceira, a frente e o verso
+        do pano): o u segue o eixo_u do modelo, o mesmo dos dois lados, para o desenho cair no lugar da forma."""
+        for f in {f for v in verts if v.is_valid for f in v.link_faces}:
+            f.normal_update()
+            if any(f.normal.dot(Vector(l)) > 0.9 for l in lados):
+                self.estampas[f] = (nome, Vector(eixo_u))
 
     def lascar(self, verts, perto, quanto):
         """Lasca a quina: os vértices perto do ponto (a 1/3 do caminho) entram para dentro, em direção ao meio da peça."""
@@ -160,6 +205,30 @@ class Modelo:
             self.bm.faces.new(aneis[-1])
         verts = [v for anel in aneis for v in anel]
         self.de_tubo.update(verts)
+        self._acabar(verts, fam, 0, torto)
+        return verts
+
+    def torno(self, fam, perfil, lados=8, fase=0.0, torto=0.0, centro=(0, 0, 0)):
+        """Uma peça de torno (a bacia, a coluna, a taça): o perfil (raio, z) girado em volta do eixo z, sem tampas; o
+        raio 0 fecha num ponto. Duas alturas iguais seguidas fazem um anel chato (a borda da bacia, a água)."""
+        c = Vector(centro)
+        aneis = []
+        for r, z in perfil:
+            if r < 1e-6:
+                aneis.append([self.bm.verts.new(c + Vector((0, 0, z)))])
+            else:
+                aneis.append([self.bm.verts.new(c + Vector((r * math.cos(a), r * math.sin(a), z)))
+                              for a in (k / lados * math.tau + fase for k in range(lados))])
+        for a, b in zip(aneis, aneis[1:]):
+            for k in range(lados):
+                j = (k + 1) % lados
+                if len(a) == 1:
+                    self.bm.faces.new((a[0], b[j], b[k]))
+                elif len(b) == 1:
+                    self.bm.faces.new((a[k], a[j], b[0]))
+                else:
+                    self.bm.faces.new((a[k], a[j], b[j], b[k]))
+        verts = [v for anel in aneis for v in anel]
         self._acabar(verts, fam, 0, torto)
         return verts
 
@@ -248,6 +317,9 @@ class Modelo:
         uv = self.bm.loops.layers.uv.verify()
         cima = Vector((0, 0, 1))
         for f in self.bm.faces:
+            if f in self.estampas:
+                self._uv_da_estampa(f, uv, *self.estampas[f])
+                continue
             n = f.normal.copy()
             k = max(range(3), key=lambda i: abs(n[i]))
             if f not in self.eixo and abs(n[k]) > 0.96:
@@ -283,6 +355,16 @@ class Modelo:
                 lu = min(1.0, max(0.0, pu + du)) * (N - 1) / N + 0.5 / N  # meio texel para dentro: não pega a vizinha
                 lv = min(1.0, max(0.0, pv + dv)) * (N - 1) / N + 0.5 / N
                 l[uv].uv = ((col + lu) / COLS, 1 - (lin + 1 - lv) / LINHAS)
+
+    def _uv_da_estampa(self, f, uv, nome, eixo_u):
+        e = ESTAMPAS[nome]
+        w, h = e['tam']
+        for l in f.loops:
+            lu = (l.vert.co.dot(eixo_u) - e['u'][0]) / (e['u'][1] - e['u'][0])
+            lv = (l.vert.co.z - e['v'][0]) / (e['v'][1] - e['v'][0])
+            lu = min(1.0, max(0.0, lu)) * (w * N - 1) / (w * N) + 0.5 / (w * N)  # meio texel para dentro
+            lv = min(1.0, max(0.0, lv)) * (h * N - 1) / (h * N) + 0.5 / (h * N)
+            l[uv].uv = ((e['cel'][0] + lu * w) / COLS, 1 - (e['cel'][1] + h - lv * h) / LINHAS)
 
     def objeto(self, mats):
         """Vira um objeto do Blender, com as faces chapadas e os materiais do atlas (o "luz" só se alguma face acende)."""

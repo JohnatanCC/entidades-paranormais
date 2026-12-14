@@ -481,17 +481,20 @@ export function montarCemiterio(ar: Ar, estilo: 'blocos' | 'lowpoly' = 'blocos')
     const k = (j * N + i) * 4
     return !dados[k] && !dados[k + 1] && !dados[k + 2]
   }
-  const sebes = estilo === 'lowpoly' ? ['cerca-viva', 'cerca-viva-arco', 'cerca-viva-canto', 'cerca-viva-quebrada', 'cerca-viva-pilar']
-    .map((nome) => ({ geo: lowpoly(nome)!.geo, copias: copias.get(nome) ?? [] })) : []
+  // as sebes e os arbustos ganham os raminhos de folhas que balançam (galhos.ts); o poste e o arco, a hera
+  const sebes = estilo === 'lowpoly' ? ['cerca-viva', 'cerca-viva-arco', 'cerca-viva-canto', 'cerca-viva-quebrada', 'cerca-viva-pilar',
+    'arbusto', 'arbusto-pequeno', 'arbusto-flores', 'poste-jardim', 'arco-rosas']
+    .map((nome) => ({ geo: lowpoly(nome)!.geo, copias: copias.get(nome) ?? [], hera: HERA[nome] })) : []
   return { grupo, caixas, ehGrama, pinheiros: copias.get('pinheiro') ?? [], sebes, copias, descartar: () => descartes.forEach((d) => d.dispose()) }
 }
 
-/** O atlas dos objetos low poly (tools/blender/estilo.py, atlas): 4 colunas e 5 linhas, uma célula por textura na ordem
- *  de FAMILIAS (célula = linha × 4 + coluna; a linha conta de cima, como o v do glTF). As que o shader mexe: o mármore
- *  (as pétalas brancas), o ouro (o miolo), o tecido (as rosas), as folhas e a água. Mudou a ordem lá, muda aqui. */
-export const CEL = { marmore: 5, ouro: 14, tecido: 15, folhas: 16, agua: 17 }
-export const celula = (u: number, v: number) => Math.floor(v * 5) * 4 + Math.floor(u * 4)
-export const GLSL_CELULA = 'float celula(vec2 uv) { vec2 c = floor(uv * vec2(4.0, 5.0)); return c.y * 4.0 + c.x; }\n'
+/** O atlas dos objetos low poly (tools/blender/estilo.py, atlas): 8 colunas e 8 linhas (14/dez: com lugar para as
+ *  estampas), uma célula por textura na ordem de FAMILIAS (célula = linha × 8 + coluna; a linha conta de cima, como o v
+ *  do glTF). As que o shader mexe: o tecido (as rosas), as folhas e a água; e as folhas, com as flores ou não, ganham os
+ *  raminhos (galhos.ts). Mudou a ordem ou o tamanho lá, muda aqui. */
+export const CEL = { tecido: 15, folhas: 16, agua: 17, folhasFlores: 20 }
+export const celula = (u: number, v: number) => Math.floor(v * 8) * 8 + Math.floor(u * 8)
+export const GLSL_CELULA = 'float celula(vec2 uv) { vec2 c = floor(uv * 8.0); return c.y * 8.0 + c.x; }\n'
 
 /** A água que corre (12/dez, a pedido): no chafariz e no bebedouro, a célula da água desliza dentro dela mesma (a textura
  *  dá a volta): a parada devagar, em duas camadas cruzadas (o brilho fica onde as duas acendem); os fios, as faces em pé,
@@ -501,17 +504,32 @@ const AGUA = new Set(['chafariz', 'bebedouro'])
 const EM_COPIAS = new Set(['grade', 'pilar', 'pinheiro', 'tumulo-tampa', 'crucifixo', 'vitral', 'vitral-quebrado'])
 const COR_AGUA = /* glsl */ `vec3 base = texture2D(tMapa, vUvM).rgb;
   if (abs(celula(vUvM) - ${CEL.agua}.0) < 0.5) {
-    vec2 c = floor(vUvM * vec2(4.0, 5.0)), l = fract(vUvM * vec2(4.0, 5.0));
+    vec2 c = floor(vUvM * 8.0), l = fract(vUvM * 8.0);
     vec2 corre = n.y < 0.5 ? vec2(0.0, -uT * 0.9) : vec2(uT * 0.035, uT * 0.05);
-    vec3 a = texture2D(tMapa, (c + fract(l + corre)) / vec2(4.0, 5.0)).rgb;
-    vec3 b = texture2D(tMapa, (c + fract(l.yx - corre * 0.7 + 0.37)) / vec2(4.0, 5.0)).rgb;
+    vec3 a = texture2D(tMapa, (c + fract(l + corre)) / 8.0).rgb;
+    vec3 b = texture2D(tMapa, (c + fract(l.yx - corre * 0.7 + 0.37)) / 8.0).rgb;
     base = max(a, b) * 1.35; // um pouco mais clara que a textura: à noite a água parada some
   }`
+
+/** A hera do poste e do arco (14/dez, a pedido: eram bolas de folhas no modelo): os pontos onde ela se prende, no
+ *  referencial do modelo (x, y para cima, z), e para onde os raminhos apontam (rad, no chão: para fora da coluna). */
+const HERA: Record<string, [number, number, number, number][]> = {
+  // subindo a coluna do poste em espiral, do pé até o anel
+  'poste-jardim': [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(k * 2.4) * 0.05, 0.42 + k * 0.17, Math.sin(k * 2.4) * 0.05, k * 2.4]),
+  // pelas quinas das duas colunas de treliça e por cima do arco
+  'arco-rosas': [
+    ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k): [number, number, number, number] => {
+      const a = (k * 1.9 + (s > 0 ? 0.8 : 0)) % (Math.PI * 2)
+      return [s * 0.95 + Math.cos(a) * 0.2, 0.7 + k * 0.42, Math.sin(a) * 0.2, a]
+    })),
+    [-0.45, 2.68, 0, Math.PI / 2], [0.1, 2.75, 0, -Math.PI / 2], [0.45, 2.68, 0, Math.PI / 2],
+  ],
+}
 
 /** As flores que balançam (12/dez, a pedido): nos vértices, só o que a máscara pega (pela célula do atlas), mais quanto
  *  mais alto (de y0 a y1, no referencial do modelo: o pé fica preso); cada cópia no seu tempo. */
 const BALANCA: Record<string, { mascara: string; y0: number; y1: number; forca: number }> = {
-  'arbusto-flores': { mascara: `c == ${CEL.marmore}.0 || c == ${CEL.ouro}.0`, y0: 0.1, y1: 0.9, forca: 0.035 },
+  'arbusto-flores': { mascara: 'true', y0: 0.3, y1: 0.9, forca: 0.02 }, // 14/dez: as flores pintadas: a copa toda balança
   roseira: { mascara: 'true', y0: 0.1, y1: 1.3, forca: 0.07 },
   canteiro: { mascara: 'true', y0: 0.2, y1: 0.7, forca: 0.05 },
   'arco-rosas': { mascara: `c == ${CEL.tecido}.0 || c == ${CEL.folhas}.0`, y0: 0.6, y1: 2.8, forca: 0.025 },

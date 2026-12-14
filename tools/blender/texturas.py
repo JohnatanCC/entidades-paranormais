@@ -574,6 +574,21 @@ def penas(sorte):
     return img
 
 
+def folhas_flores(sorte):
+    """As folhas com as florezinhas brancas (14/dez: eram 3D no arbusto com flores): as folhas e, por cima, umas cinco
+    flores em cruz de pixels, a pétala clara em cima e o miolo dourado. Dá a volta sem costura."""
+    img = folhas(sorte)
+    P = _tons((0.74, 0.72, 0.72), 4, 0.7, 1.2)
+    ouro = (0.86, 0.62, 0.20)
+    for _ in range(5):
+        cx, cy = sorte.randrange(N), sorte.randrange(N)
+        for dx, dy, c in ((0, -1, P[3]), (-1, 0, P[2]), (1, 0, P[2]), (0, 1, P[1]), (-1, -1, P[2]), (1, 1, P[0])):
+            img[(cy + dy) % N][(cx + dx) % N] = c
+        img[cy % N][cx % N] = ouro
+        img[(cy + 2) % N][cx % N] = (0.12, 0.14, 0.06)  # a sombra embaixo
+    return img
+
+
 NOVAS = {
     'pedra-lapide': lambda s: pedra(s),
     'pedra-musgo': lambda s: pedra(s, musgo=0.55),
@@ -595,6 +610,7 @@ NOVAS = {
     'folhas': folhas,
     'agua': agua,
     'penas': penas,
+    'folhas-flores': folhas_flores,
 }
 
 
